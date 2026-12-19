@@ -120,7 +120,8 @@ class ContractorJobScreen extends ConsumerWidget {
                   SelectableText(
                     job.joinCode,
                     style: const TextStyle(
-                      fontSize: 25,
+                      fontFamily: 'monospace',
+                      fontSize: 26,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 2.5,
                     ),

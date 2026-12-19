@@ -13,7 +13,7 @@ import 'package:siteproof/worker/worker_services.dart';
 import 'package:siteproof_client/siteproof_client.dart' as api;
 
 void main() {
-  testWidgets('OTP opens the role picker and both roles use the same session', (
+  testWidgets('email OTP signs in and creates accounts before choosing a role', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -62,8 +62,8 @@ void main() {
     await tap('Sign in with email');
     await tester.enterText(find.byType(EditableText), 'contractor@example.com');
     await tester.pump(const Duration(milliseconds: 500));
-    await tap('Send code');
-    expect(find.text('Check your email'), findsOneWidget);
+    await tap('Send verification code');
+    expect(find.text('Enter verification code'), findsOneWidget);
     await tester.enterText(find.byType(EditableText), '123456');
     await tester.pumpAndSettle();
 
@@ -151,6 +151,28 @@ void main() {
       selectedSite.mapsUrl.queryParameters['query'],
     );
     expect(tester.takeException(), isNull);
+
+    // Reset the same app client for a first-time signup on a smaller screen.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await server.auth.updateSignedInUser(null);
+    server.accountExists = false;
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    await tester.pumpWidget(const ProviderScope(child: MyApp()));
+
+    await tap('Sign in with email');
+    final field = find.byType(EditableText);
+    expect(tester.widget<EditableText>(field).controller.text, isEmpty);
+    await tester.enterText(field, 'new@example.com');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tap('Send verification code');
+    expect(find.text('Enter verification code'), findsOneWidget);
+    await tester.enterText(field, '123456');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create your account'), findsOneWidget);
+    expect(find.text('Choose your role'), findsNothing);
+    await tap('Create account');
+    expect(find.text('Choose your role'), findsOneWidget);
   });
 }
 
@@ -158,6 +180,8 @@ class _SiteProofClient extends api.Client {
   _SiteProofClient() : super('https://example.com/') {
     authSessionManager = FlutterAuthSessionManager(storage: _AuthStorage());
   }
+
+  bool accountExists = true;
 
   static const joinCode = 'ABC234XY';
   final signedInUser = const api.Uuid().v4obj();
@@ -180,10 +204,10 @@ class _SiteProofClient extends api.Client {
       ('emailIdp', 'startOtpLogin') => const api.Uuid().v4obj(),
       ('emailIdp', 'verifyOtpLoginCode') => EmailAccountOtpVerificationResult(
         token: 'verified-for-test',
-        accountExists: true,
+        accountExists: accountExists,
         allowPassword: false,
       ),
-      ('emailIdp', 'finishOtpLogin') => AuthSuccess(
+      ('emailIdp', 'finishOtpLogin' || 'finishOtpRegistration') => AuthSuccess(
         authStrategy: AuthStrategy.session.name,
         token: 'session-for-test',
         authUserId: signedInUser,

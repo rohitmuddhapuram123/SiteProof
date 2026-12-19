@@ -80,6 +80,20 @@ class _WorkerProofHistoryState extends ConsumerState<WorkerProofHistory> {
               };
               return Card(
                 child: ListTile(
+                  leading: switch (proof.status) {
+                    api.ProofStatus.pending => const Icon(
+                      Icons.schedule,
+                      color: Color(0xFF815000),
+                    ),
+                    api.ProofStatus.approved => const Icon(
+                      Icons.check_circle_outline,
+                      color: Color(0xFF16704F),
+                    ),
+                    api.ProofStatus.rejected => const Icon(
+                      Icons.cancel_outlined,
+                      color: Color(0xFFAD352B),
+                    ),
+                  },
                   title: Text(title),
                   subtitle: Text(
                     [

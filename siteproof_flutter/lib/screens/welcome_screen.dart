@@ -45,7 +45,8 @@ class WelcomeScreen extends StatelessWidget {
                       _RoleCard(
                         icon: Icons.assignment_outlined,
                         title: 'Contractor',
-                        description: 'Create jobs and review site evidence.',
+                        description:
+                            'Create jobs, manage tasks, review evidence and track completion.',
                         onTap: open,
                       ),
                     if (onOpenLiveWorker case final open?) ...[
@@ -53,7 +54,8 @@ class WelcomeScreen extends StatelessWidget {
                       _RoleCard(
                         icon: Icons.engineering_outlined,
                         title: 'Worker',
-                        description: 'Join a job and capture site evidence.',
+                        description:
+                            'Join jobs, verify arrival, capture evidence and track review status.',
                         onTap: open,
                       ),
                     ],
@@ -136,7 +138,18 @@ class _RoleCard extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: ListTile(
       minTileHeight: 88,
-      leading: Icon(icon, color: navy),
+      leading: DecoratedBox(
+        decoration: BoxDecoration(
+          color: icon == Icons.engineering_outlined
+              ? const Color(0xFFFFE7BB)
+              : const Color(0xFFE2EBEF),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Icon(icon, color: navy),
+        ),
+      ),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
       subtitle: Text(description),
       trailing: const Icon(Icons.arrow_forward, color: navy),

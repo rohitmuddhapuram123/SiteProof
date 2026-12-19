@@ -3,13 +3,13 @@ import 'package:flutter/material.dart';
 
 import 'contractor_repository.dart';
 
-const navy = Color(0xFF0F172A);
-const yellow = Color(0xFFFACC15);
-const green = Color(0xFF22C55E);
-const red = Color(0xFFEF4444);
-const canvas = Color(0xFFF4F6F8);
+const navy = Color(0xFF142A3B);
+const yellow = Color(0xFFF4B444);
+const green = Color(0xFF16704F);
+const red = Color(0xFFAD352B);
+const canvas = Color(0xFFF6F6F2);
 const muted = Color(0xFF475569);
-const line = Color(0xFFDCE2EA);
+const line = Color(0xFFCFD6D7);
 const white = Colors.white;
 
 ThemeData contractorTheme() {
@@ -29,7 +29,50 @@ ThemeData contractorTheme() {
     useMaterial3: true,
   );
   return base.copyWith(
-    textTheme: base.textTheme.apply(bodyColor: navy, displayColor: navy),
+    textTheme: base.textTheme
+        .apply(bodyColor: navy, displayColor: navy)
+        .copyWith(
+          headlineMedium: const TextStyle(
+            fontSize: 28,
+            height: 1.2,
+            fontWeight: FontWeight.w700,
+            color: navy,
+          ),
+          titleLarge: const TextStyle(
+            fontSize: 21,
+            height: 1.25,
+            fontWeight: FontWeight.w700,
+            color: navy,
+          ),
+          bodyMedium: const TextStyle(fontSize: 15, height: 1.45, color: navy),
+        ),
+    cardTheme: CardThemeData(
+      color: white,
+      elevation: 0,
+      margin: const EdgeInsets.symmetric(vertical: 5),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: line),
+      ),
+    ),
+    listTileTheme: const ListTileThemeData(
+      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      iconColor: navy,
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: green,
+      linearTrackColor: line,
+      linearMinHeight: 6,
+    ),
+    snackBarTheme: const SnackBarThemeData(
+      backgroundColor: navy,
+      contentTextStyle: TextStyle(color: white, fontSize: 15),
+      actionTextColor: yellow,
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+    ),
+    dividerTheme: const DividerThemeData(color: line, thickness: 1),
     appBarTheme: const AppBarTheme(
       backgroundColor: navy,
       foregroundColor: white,
@@ -61,6 +104,15 @@ ThemeData contractorTheme() {
       filled: true,
       fillColor: white,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFF748188)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: navy, width: 2),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       alignLabelWithHint: true,
     ),
   );

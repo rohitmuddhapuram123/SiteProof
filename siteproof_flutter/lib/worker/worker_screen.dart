@@ -146,6 +146,8 @@ class _WorkerScreenState extends ConsumerState<WorkerScreen> {
           },
           decoration: InputDecoration(
             labelText: 'Job code',
+            helperText: 'Enter the eight-character code from your contractor.',
+            helperMaxLines: 2,
             errorText: _error,
             prefixIcon: const Icon(Icons.pin_outlined),
           ),
@@ -179,8 +181,14 @@ class _WorkerScreenState extends ConsumerState<WorkerScreen> {
           Card(
             child: ListTile(
               title: Text(job.title),
-              subtitle: Text(
-                '${job.approvedCount} of ${job.itemCount} items approved',
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (job.site.isNotEmpty) Text(job.site),
+                  Text(
+                    '${job.approvedCount} of ${job.itemCount} items approved',
+                  ),
+                ],
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: _fetching || _joining
@@ -319,6 +327,7 @@ class _ChecklistScreenState extends ConsumerState<_ChecklistScreen> {
           const SizedBox(height: 4),
           Text(job.site),
           if (site != null) ...[
+            Text('Site radius · ${site.radiusMeters} m'),
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
@@ -369,6 +378,8 @@ class _ChecklistScreenState extends ConsumerState<_ChecklistScreen> {
           if (_refreshError case final message?)
             Text(message, style: TextStyle(color: theme.colorScheme.error)),
           const SizedBox(height: 20),
+          Text('Checklist', style: theme.textTheme.titleLarge),
+          const SizedBox(height: 12),
           LinearProgressIndicator(
             value: job.items.isEmpty ? 0 : completed / job.items.length,
             semanticsLabel: 'Checklist progress',
