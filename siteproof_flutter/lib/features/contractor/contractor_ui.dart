@@ -188,7 +188,7 @@ class DemoNotice extends StatelessWidget {
         SizedBox(width: 9),
         Expanded(
           child: Text(
-            'Demo data · GPS results are simulated. Changes reset when the app restarts.',
+            'Demo data · Sample GPS results are simulated. New photos and locations stay in this app session.',
           ),
         ),
       ],
@@ -228,6 +228,12 @@ class StatusBadge extends StatelessWidget {
 
   factory StatusBadge.gps(GpsCheck check, {required bool demo}) =>
       switch (check) {
+        GpsCheck.unverified => StatusBadge(
+          label: 'Location unverified',
+          icon: Icons.location_searching,
+          background: const Color(0xFFFFF3C4),
+          foreground: const Color(0xFF713F12),
+        ),
         GpsCheck.withinRadius => StatusBadge(
           label: demo ? 'Simulated · within radius' : 'GPS verified',
           icon: Icons.location_on_outlined,

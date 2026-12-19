@@ -1,82 +1,80 @@
-// Serverpod's Flutter packages still build on package:flutter/material.dart.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:serverpod_auth_idp_flutter/serverpod_auth_idp_flutter.dart';
 
 import 'client.dart';
-import 'features/contractor/contractor_feature.dart';
-import 'screens/greetings_screen.dart';
+import 'features/contractor/contractor_ui.dart';
+import 'screens/sign_in_screen.dart';
+import 'screens/welcome_screen.dart';
+import 'worker/worker_screen.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeClient();
   runApp(const ProviderScope(child: MyApp()));
-}
-
-/// Builds a theme for the given [brightness].
-ThemeData _buildTheme(Brightness brightness) {
-  return ThemeData(
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: Colors.blue,
-      brightness: brightness,
-    ),
-  );
 }
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Serverpod Demo',
-      theme: _buildTheme(Brightness.light),
-      darkTheme: _buildTheme(Brightness.dark),
-      themeMode: ThemeMode.system,
-      home: const MyHomePage(title: 'Serverpod Example'),
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'SiteProof',
+    debugShowCheckedModeBanner: false,
+    theme: contractorTheme(),
+    home: const WelcomeScreen(accountAction: _AccountAction()),
+  );
 }
 
-class MyHomePage extends StatelessWidget {
-  const MyHomePage({super.key, required this.title});
-
-  final String title;
+class _AccountAction extends StatelessWidget {
+  const _AccountAction();
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-        actions: [
-          TextButton(
-            onPressed: () {
-              final navigator = Navigator.of(context);
-              navigator.push<void>(
-                MaterialPageRoute(
-                  builder: (_) => ContractorFeature(
-                    onClose: () => navigator.pop(),
-                  ),
-                ),
-              );
-            },
-            child: const Text('Contractor demo'),
-          ),
-        ],
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: client.auth.authInfoListenable,
+    builder: (context, _, _) => TextButton(
+      style: TextButton.styleFrom(foregroundColor: white),
+      onPressed: () => Navigator.of(context).push<void>(
+        MaterialPageRoute(builder: (_) => const _AccountScreen()),
       ),
-      body: const GreetingsScreen(),
-      // To test authentication in this example app, uncomment the line below
-      // and comment out the line above. This wraps the GreetingsScreen with a
-      // SignInScreen, which automatically shows a sign-in UI when the user is
-      // not authenticated and displays the GreetingsScreen once they sign in.
-      //
-      // body: SignInScreen(
-      //   child: GreetingsScreen(
-      //     onSignOut: () async {
-      //       await client.auth.signOutDevice();
-      //     },
-      //   ),
-      // ),
-    );
+      child: Text(client.auth.isAuthenticated ? 'Account' : 'Sign in'),
+    ),
+  );
+}
+
+class _AccountScreen extends StatelessWidget {
+  const _AccountScreen();
+
+  Future<void> _signOut(BuildContext context) async {
+    try {
+      await client.auth.signOutDevice();
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not sign out. Try again.')),
+        );
+      }
+    }
   }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('SiteProof account'),
+      actions: [
+        ValueListenableBuilder(
+          valueListenable: client.auth.authInfoListenable,
+          builder: (context, _, _) => client.auth.isAuthenticated
+              ? IconButton(
+                  onPressed: () => _signOut(context),
+                  tooltip: 'Sign out',
+                  icon: const Icon(Icons.logout),
+                )
+              : const SizedBox.shrink(),
+        ),
+      ],
+    ),
+    body: const SignInScreen(child: WorkerScreen()),
+  );
 }

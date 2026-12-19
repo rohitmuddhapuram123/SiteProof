@@ -1,6 +1,15 @@
+import 'dart:typed_data';
+
 enum EvidenceReview { pending, approved, rejected }
 
-enum GpsCheck { withinRadius, outsideRadius }
+enum GpsCheck { withinRadius, outsideRadius, unverified }
+
+typedef ReportedLocation = ({
+  double latitude,
+  double longitude,
+  double accuracy,
+  DateTime recordedAt,
+});
 
 typedef ChecklistItem = ({String id, String title});
 
@@ -71,8 +80,10 @@ class ContractorEvidence {
     required this.itemId,
     required this.workerName,
     required this.submittedAt,
-    required this.distanceMetres,
     required this.gpsCheck,
+    this.distanceMetres,
+    this.reportedLocation,
+    this.localPhoto,
     this.review = EvidenceReview.pending,
     this.reviewNote,
     this.photoUri,
@@ -82,8 +93,10 @@ class ContractorEvidence {
   final String itemId;
   final String workerName;
   final DateTime submittedAt;
-  final double distanceMetres;
+  final double? distanceMetres;
   final GpsCheck gpsCheck;
+  final ReportedLocation? reportedLocation;
+  final Uint8List? localPhoto;
   final EvidenceReview review;
   final String? reviewNote;
   final Uri? photoUri;
@@ -96,6 +109,8 @@ class ContractorEvidence {
         submittedAt: submittedAt,
         distanceMetres: distanceMetres,
         gpsCheck: gpsCheck,
+        reportedLocation: reportedLocation,
+        localPhoto: localPhoto,
         review: decision,
         reviewNote: note,
         photoUri: photoUri,
@@ -128,12 +143,44 @@ class FixtureContractorRepository implements ContractorRepository {
 
   final List<ContractorJob> _jobs;
   int _nextJob = 3;
+  int _nextSubmission = 1;
+
+  static const sampleJoinCode = 'SP7K42';
 
   @override
   bool get isDemo => true;
 
   @override
   Future<List<ContractorJob>> listOwned() async => List.unmodifiable(_jobs);
+
+  ContractorJob? findByCode(String code) =>
+      _jobs.where((job) => job.joinCode == code).firstOrNull;
+
+  void saveDemoEvidence({
+    required String jobId,
+    required String itemId,
+    required Uint8List jpeg,
+    required ReportedLocation location,
+  }) {
+    final index = _jobs.indexWhere((job) => job.id == jobId);
+    if (index == -1 ||
+        !_jobs[index].checklist.any((item) => item.id == itemId)) {
+      throw const ContractorFailure('This checklist item is unavailable.');
+    }
+    final job = _jobs[index];
+    _jobs[index] = job.withEvidence([
+      ContractorEvidence(
+        id: 'worker-demo-${_nextSubmission++}',
+        itemId: itemId,
+        workerName: 'Demo worker',
+        submittedAt: DateTime.now().toUtc(),
+        gpsCheck: GpsCheck.unverified,
+        reportedLocation: location,
+        localPhoto: Uint8List.fromList(jpeg),
+      ),
+      ...job.evidence,
+    ]);
+  }
 
   @override
   Future<ContractorJob> createJob(JobDraft draft) async {
@@ -191,7 +238,7 @@ class FixtureContractorRepository implements ContractorRepository {
       case EvidenceReview.pending:
         throw const ContractorFailure('Choose approve or reject.');
       case EvidenceReview.approved:
-        if (evidence.gpsCheck != GpsCheck.withinRadius) {
+        if (evidence.gpsCheck == GpsCheck.outsideRadius) {
           throw const ContractorFailure(
             'The submission is outside the site radius.',
           );
@@ -225,7 +272,7 @@ List<ContractorJob> _fixtureJobs() {
   return [
     ContractorJob(
       id: 'demo-1',
-      joinCode: 'SP7K42',
+      joinCode: FixtureContractorRepository.sampleJoinCode,
       site: JobDraft(
         title: 'Riverside warehouse',
         description: 'North gate and delivery yard',

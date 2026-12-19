@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:siteproof/features/contractor/contractor_feature.dart';
 import 'package:siteproof/features/contractor/contractor_repository.dart';
+import 'package:siteproof/features/contractor/contractor_state.dart';
+import 'package:siteproof/features/contractor/contractor_ui.dart';
 
 Future<void> _showContractor(
   WidgetTester tester, {
@@ -19,14 +21,19 @@ Future<void> _showContractor(
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
     ProviderScope(
+      overrides: [
+        if (repository != null)
+          contractorRepositoryProvider.overrideWithValue(repository),
+      ],
       child: MaterialApp(
+        theme: contractorTheme(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
             context,
           ).copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
-        home: ContractorFeature(repository: repository),
+        home: const ContractorFeature(),
       ),
     ),
   );

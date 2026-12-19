@@ -10,9 +10,8 @@ import 'contractor_ui.dart';
 
 /// Mount as the contractor route's body, below the app's authentication gate.
 class ContractorFeature extends StatefulWidget {
-  const ContractorFeature({super.key, this.repository, this.onClose});
+  const ContractorFeature({super.key, this.onClose});
 
-  final ContractorRepository? repository;
   final VoidCallback? onClose;
 
   @override
@@ -21,23 +20,13 @@ class ContractorFeature extends StatefulWidget {
 
 class _ContractorFeatureState extends State<ContractorFeature> {
   @override
-  Widget build(BuildContext context) => ProviderScope(
-    overrides: [
-      if (widget.repository case final repository?)
-        contractorRepositoryProvider.overrideWithValue(repository),
-    ],
-    child: Theme(
-      data: contractorTheme(),
-      child: ScaffoldMessenger(
-        child: NavigatorPopHandler<Object?>(
-          onPopWithResult: (result) =>
-              _navigator.currentState?.maybePop(result),
-          child: Navigator(
-            key: _navigator,
-            onGenerateRoute: (_) => MaterialPageRoute<void>(
-              builder: (_) => _Dashboard(onClose: widget.onClose),
-            ),
-          ),
+  Widget build(BuildContext context) => ScaffoldMessenger(
+    child: NavigatorPopHandler<Object?>(
+      onPopWithResult: (result) => _navigator.currentState?.maybePop(result),
+      child: Navigator(
+        key: _navigator,
+        onGenerateRoute: (_) => MaterialPageRoute<void>(
+          builder: (_) => _Dashboard(onClose: widget.onClose),
         ),
       ),
     ),

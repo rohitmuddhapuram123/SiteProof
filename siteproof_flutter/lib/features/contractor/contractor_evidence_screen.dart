@@ -304,7 +304,10 @@ class _EvidenceReviewScreenState extends ConsumerState<_EvidenceReviewScreen> {
                               ? null
                               : () => _review(EvidenceReview.approved),
                           child: SubmitLabel(
-                            label: 'Approve evidence',
+                            label:
+                                isDemo && entry.gpsCheck == GpsCheck.unverified
+                                ? 'Approve in demo'
+                                : 'Approve evidence',
                             saving: _saving,
                           ),
                         ),
@@ -358,7 +361,14 @@ class _EvidenceMetadata extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         MutedText('Submitted $date · $time'),
-        MutedText('${formatMetres(entry.distanceMetres)} from the site centre'),
+        if (entry.distanceMetres case final distance?)
+          MutedText('${formatMetres(distance)} from the site centre'),
+        if (entry.reportedLocation case final location?)
+          MutedText(
+            'Reported coordinates · ${location.latitude.toStringAsFixed(5)}, '
+            '${location.longitude.toStringAsFixed(5)} '
+            '(±${location.accuracy.ceil()} m)',
+          ),
         const SizedBox(height: 10),
         Wrap(
           spacing: 6,
@@ -384,15 +394,22 @@ class _EvidencePhoto extends StatelessWidget {
     borderRadius: BorderRadius.circular(12),
     child: AspectRatio(
       aspectRatio: expanded ? 16 / 9 : 3,
-      child: switch (evidence.photoUri) {
-        final uri? => Image.network(
+      child: switch ((evidence.localPhoto, evidence.photoUri)) {
+        (final bytes?, _) => Image.memory(
+          bytes,
+          fit: BoxFit.contain,
+          semanticLabel: 'Worker evidence photo',
+          errorBuilder: (_, _, _) =>
+              const _PhotoPlaceholder('Photo unavailable'),
+        ),
+        (_, final uri?) => Image.network(
           uri.toString(),
           fit: BoxFit.contain,
           semanticLabel: 'Worker evidence photo',
           errorBuilder: (_, _, _) =>
               const _PhotoPlaceholder('Photo unavailable'),
         ),
-        null => const _PhotoPlaceholder('Photo placeholder'),
+        _ => const _PhotoPlaceholder('Photo placeholder'),
       },
     ),
   );
