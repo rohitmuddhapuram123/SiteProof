@@ -1,13 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../client.dart';
 import 'contractor_repository.dart';
-
-final demoRepositoryProvider = Provider<FixtureContractorRepository>(
-  (ref) => FixtureContractorRepository(),
-);
+import 'serverpod_contractor_repository.dart';
 
 final contractorRepositoryProvider = Provider<ContractorRepository>(
-  (ref) => ref.watch(demoRepositoryProvider),
+  (ref) => ServerpodContractorRepository(client.job),
   dependencies: const [],
 );
 

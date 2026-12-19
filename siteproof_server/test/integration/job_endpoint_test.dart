@@ -199,9 +199,13 @@ void main() {
       test(
         'when joining then access follows membership and hides the code',
         () async {
+          final request = _createRequest().copyWith(
+            latitude: 17.423456789,
+            longitude: 78.456789123,
+          );
           final job = await endpoints.job.createJob(
             contractor,
-            _createRequest(),
+            request,
           );
           final id = JobIdRequest(jobId: job.job.id);
           for (final caller in [worker, other]) {
@@ -259,6 +263,20 @@ void main() {
             contractor,
             id,
           );
+          final persisted = await Job.db.findById(database, id.jobId);
+          expect(persisted?.latitude, request.latitude);
+          expect(persisted?.longitude, request.longitude);
+          for (final details in [
+            job,
+            joined,
+            replay,
+            workerDetails,
+            ownerDetails,
+          ]) {
+            expect(details.latitude, request.latitude);
+            expect(details.longitude, request.longitude);
+            expect(details.radiusMeters, request.radiusMeters);
+          }
           expect(ownerDetails.joinCode, job.joinCode);
           final checklist = await endpoints.job.getChecklist(worker, id);
           expect(checklist.jobId, id.jobId);

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -6,40 +7,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image/image.dart' as image;
 import 'package:siteproof_client/siteproof_client.dart' as api;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../client.dart';
-
-import '../features/contractor/contractor_repository.dart' as contractor;
-import '../features/contractor/contractor_state.dart';
+import '../location/fresh_location.dart';
 import 'worker_models.dart';
 
-abstract interface class WorkerRepository {
+abstract interface class LiveWorkerRepository {
   Future<WorkerJob> join(String code);
-  Future<void> submit(
-    WorkerJob job,
-    ChecklistItem item,
-    EvidencePhoto photo,
-    EvidenceLocation location,
-  );
-}
-
-abstract interface class LiveWorkerRepository implements WorkerRepository {
   Future<List<WorkerJob>> listJoined();
   Future<WorkerJob> getJob(String id);
 }
 
 final liveWorkerRepositoryProvider = Provider<LiveWorkerRepository>(
   (ref) => ServerpodWorkerRepository(client.job),
-);
-
-final workerRepositoryProvider = Provider.family<WorkerRepository, bool>(
-  (ref, demo) => demo
-      ? DemoWorkerRepository(
-          ref.watch(demoRepositoryProvider),
-          onSaved: () => ref.invalidate(contractorJobsProvider),
-        )
-      : ref.watch(liveWorkerRepositoryProvider),
-  dependencies: [contractorJobsProvider],
 );
 
 class ServerpodWorkerRepository implements LiveWorkerRepository {
@@ -112,13 +93,22 @@ class ServerpodWorkerRepository implements LiveWorkerRepository {
     api.JobDetails details,
     List<api.ChecklistItemView> items,
   ) {
+    if (!validCoordinates(details.latitude, details.longitude)) {
+      throw const WorkerFailure(
+        'The assigned site coordinates are invalid. Ask your contractor to check the site location.',
+      );
+    }
     final ordered = [...items]
       ..sort((a, b) => a.position.compareTo(b.position));
     return WorkerJob(
       id: details.job.id.toString(),
       title: details.job.title,
       site: details.job.siteDescription,
-      radiusMeters: details.radiusMeters,
+      siteLocation: (
+        latitude: details.latitude,
+        longitude: details.longitude,
+        radiusMeters: details.radiusMeters,
+      ),
       items: [
         for (final item in ordered)
           ChecklistItem(
@@ -131,14 +121,6 @@ class ServerpodWorkerRepository implements LiveWorkerRepository {
       itemCount: ordered.length,
     );
   }
-
-  @override
-  Future<void> submit(
-    WorkerJob job,
-    ChecklistItem item,
-    EvidencePhoto photo,
-    EvidenceLocation location,
-  ) async => throw const WorkerFailure('Live evidence upload is unavailable.');
 
   static Future<T> _call<T>(Future<T> Function() request) async {
     try {
@@ -159,60 +141,52 @@ class ServerpodWorkerRepository implements LiveWorkerRepository {
   }
 }
 
-class DemoWorkerRepository implements WorkerRepository {
-  const DemoWorkerRepository(this._repository, {required this.onSaved});
+final workerMapsLauncherProvider = Provider<Future<bool> Function(Uri)>(
+  (ref) =>
+      (url) => launchUrl(url, mode: LaunchMode.externalApplication),
+);
 
-  static const code = contractor.FixtureContractorRepository.sampleJoinCode;
-  final contractor.FixtureContractorRepository _repository;
-  final VoidCallback onSaved;
+// Google Maps uses the device location for directions when origin is omitted.
+Uri workerDirectionsUrl(WorkerSite site) =>
+    Uri.https('www.google.com', '/maps/dir/', {
+      'api': '1',
+      'destination': '${site.latitude},${site.longitude}',
+      'dir_action': 'navigate',
+    });
 
-  @override
-  Future<WorkerJob> join(String code) async {
-    final normalized = code.trim().toUpperCase();
-    final job = _repository.findByCode(
-      normalized == 'SITE42' ? DemoWorkerRepository.code : normalized,
+int workerGpsAccuracyLimit(int radiusMeters) => math.min(30, radiusMeters);
+
+void verifyWorkerArrival(WorkerSite site, EvidenceLocation location) {
+  final maxAccuracy = workerGpsAccuracyLimit(site.radiusMeters);
+  if (!location.accuracy.isFinite || location.accuracy <= 0) {
+    throw const WorkerFailure(
+      'GPS did not report a usable accuracy. Try again.',
     );
-    if (job == null) {
-      if (ServerpodWorkerRepository.isLiveJobCode(normalized)) {
-        throw const WorkerFailure(
-          'Use Live worker from the welcome screen to join a live contractor job.',
-        );
-      }
-      throw const WorkerFailure('That code did not match a demo job.');
-    }
-    return WorkerJob(
-      id: job.id,
-      title: job.site.title,
-      site: job.site.description,
-      items: [
-        for (final item in job.checklist) ChecklistItem(item.id, item.title),
-      ],
+  }
+  if (location.accuracy > maxAccuracy) {
+    throw WorkerFailure(
+      'GPS accuracy is ±${location.accuracy.ceil()} m. Move to an open area and retry for ±$maxAccuracy m or better.',
     );
   }
 
-  @override
-  Future<void> submit(
-    WorkerJob job,
-    ChecklistItem item,
-    EvidencePhoto photo,
-    EvidenceLocation location,
-  ) async {
-    try {
-      _repository.saveDemoEvidence(
-        jobId: job.id,
-        itemId: item.id,
-        jpeg: photo.jpeg,
-        location: (
-          latitude: location.latitude,
-          longitude: location.longitude,
-          accuracy: location.accuracy,
-          recordedAt: location.recordedAt,
-        ),
-      );
-    } on contractor.ContractorFailure catch (error) {
-      throw WorkerFailure(error.message);
-    }
-    onSaved();
+  // Match EvidenceValidation's distance formula and inclusive radius check.
+  double radians(double degrees) => degrees * math.pi / 180;
+  final latitudeTerm = math.sin(radians(location.latitude - site.latitude) / 2);
+  final longitudeTerm = math.sin(
+    radians(location.longitude - site.longitude) / 2,
+  );
+  final a =
+      latitudeTerm * latitudeTerm +
+      math.cos(radians(site.latitude)) *
+          math.cos(radians(location.latitude)) *
+          longitudeTerm *
+          longitudeTerm;
+  const earthRadiusMeters = 6371008.8;
+  final distance = 2 * earthRadiusMeters * math.asin(math.sqrt(a.clamp(0, 1)));
+  if (distance > site.radiusMeters) {
+    throw WorkerFailure(
+      'You are about ${distance.ceil()} m from the assigned pin. Move within ${site.radiusMeters} m and try again. If the pin looks wrong, ask your contractor to confirm it.',
+    );
   }
 }
 
@@ -333,7 +307,21 @@ final evidenceLocationProvider = Provider<Future<EvidenceLocation> Function()>(
   (ref) => readEvidenceLocation,
 );
 
-Future<EvidenceLocation> readEvidenceLocation() async {
+Future<EvidenceLocation> readEvidenceLocation() => _readWorkerLocation();
+
+final arrivalLocationProvider =
+    Provider<Future<EvidenceLocation> Function(int)>(
+      (ref) =>
+          (radiusMeters) => _readWorkerLocation(
+            arrivalMaxAccuracy: workerGpsAccuracyLimit(radiusMeters),
+          ),
+    );
+
+const _locationTimeout = Duration(seconds: 20);
+
+Future<EvidenceLocation> _readWorkerLocation({
+  int? arrivalMaxAccuracy,
+}) async {
   try {
     if (!await Geolocator.isLocationServiceEnabled()) {
       throw const WorkerFailure('Turn on location services and try again.');
@@ -352,12 +340,14 @@ Future<EvidenceLocation> readEvidenceLocation() async {
         permission != LocationPermission.always) {
       throw const WorkerFailure('Allow location access to attach coordinates.');
     }
-    final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        timeLimit: Duration(seconds: 20),
-      ),
-    );
+    final position = arrivalMaxAccuracy != null
+        ? await readFreshLocation(maxAccuracy: arrivalMaxAccuracy)
+        : await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.high,
+              timeLimit: _locationTimeout,
+            ),
+          );
     if (!position.latitude.isFinite ||
         position.latitude.abs() > 90 ||
         !position.longitude.isFinite ||
@@ -374,6 +364,8 @@ Future<EvidenceLocation> readEvidenceLocation() async {
       accuracy: position.accuracy,
       recordedAt: position.timestamp.toUtc(),
     );
+  } on LocationFixFailure catch (error) {
+    throw WorkerFailure(error.message);
   } on TimeoutException {
     throw const WorkerFailure(
       'A location fix took too long. Move to an open area and retry.',

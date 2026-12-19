@@ -6,6 +6,7 @@ import 'package:siteproof/features/contractor/contractor_feature.dart';
 import 'package:siteproof/features/contractor/contractor_repository.dart';
 import 'package:siteproof/features/contractor/contractor_state.dart';
 import 'package:siteproof/features/contractor/contractor_ui.dart';
+import 'package:siteproof/worker/worker_services.dart';
 import 'package:siteproof/features/contractor/serverpod_contractor_repository.dart';
 import 'package:siteproof_client/siteproof_client.dart' as api;
 
@@ -19,6 +20,28 @@ void main() {
     evidence = _EvidenceEndpoint(endpoint.caller);
     repository = ServerpodContractorRepository(endpoint, evidence: evidence);
   });
+
+  test(
+    'reports a changed site coordinate and reuses the create request on retry',
+    () async {
+      endpoint.responseLatitude = 17.52;
+      await expectLater(
+        repository.createJob(_draft()),
+        throwsA(
+          isA<ContractorFailure>().having(
+            (failure) => failure.message,
+            'message',
+            contains('saved site location differs'),
+          ),
+        ),
+      );
+      endpoint.responseLatitude = 17.5;
+      final job = await repository.createJob(_draft());
+      expect(endpoint.creates.first.requestId, endpoint.creates.last.requestId);
+      expect(job.site.latitude, endpoint.creates.last.latitude);
+      expect(job.site.longitude, endpoint.creates.last.longitude);
+    },
+  );
 
   test(
     'lists contractor pages and maps server progress and review counts',
@@ -277,6 +300,35 @@ void main() {
     },
   );
 
+  test(
+    'the exact live contractor code is accepted by the live Worker adapter',
+    () async {
+      final job = await repository.createJob(_draft());
+      final workerJob = await ServerpodWorkerRepository(
+        endpoint,
+      ).join(job.joinCode);
+
+      expect(job.joinCode, 'ABC234XY');
+      expect(endpoint.joinCodes, [job.joinCode]);
+      expect(workerJob.id, job.id);
+    },
+  );
+
+  test('the live Contractor adapter refuses an invalid DTO code', () async {
+    endpoint.serverJoinCode = 'SP7K42';
+
+    await expectLater(
+      repository.getJob('12'),
+      throwsA(
+        isA<ContractorFailure>().having(
+          (error) => error.message,
+          'message',
+          contains('invalid join code'),
+        ),
+      ),
+    );
+  });
+
   testWidgets('live review refreshes checklist and dashboard counts', (
     tester,
   ) async {
@@ -345,6 +397,9 @@ class _JobEndpoint extends api.EndpointJob {
   final creates = <api.CreateJobRequest>[];
   final detailIds = <int>[];
   final checklistIds = <int>[];
+  final joinCodes = <String>[];
+  String serverJoinCode = 'ABC234XY';
+  double responseLatitude = 17.5;
   bool failNextCreate = false;
   bool reviewApplied = false;
   Object? failure;
@@ -396,12 +451,21 @@ class _JobEndpoint extends api.EndpointJob {
     );
   }
 
+  @override
+  Future<api.JobDetails> joinJob(api.JoinJobRequest request) async {
+    joinCodes.add(request.code);
+    final details = _details(12);
+    details.job.role = api.JobRole.worker;
+    details.joinCode = null;
+    return details;
+  }
+
   api.JobDetails _details(int id) => api.JobDetails(
     job: _summary(id),
-    latitude: 17.5,
+    latitude: responseLatitude,
     longitude: 78.4,
     radiusMeters: 75,
-    joinCode: 'ABC234XY',
+    joinCode: serverJoinCode,
     items: [_item(32, 0, false)],
   );
 

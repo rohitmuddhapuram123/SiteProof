@@ -26,110 +26,128 @@ class MyApp extends StatelessWidget {
     title: 'SiteProof',
     debugShowCheckedModeBanner: false,
     theme: contractorTheme(),
-    home: Builder(
-      builder: (context) => WelcomeScreen(
-        accountAction: const _AccountAction(),
-        onOpenLiveWorker: () => Navigator.of(context).push<void>(
-          MaterialPageRoute(builder: (_) => const _AccountScreen()),
-        ),
-        onOpenLiveContractor: () => Navigator.of(context).push<void>(
-          MaterialPageRoute(builder: (_) => const _LiveContractorRoute()),
-        ),
-      ),
-    ),
+    home: const _Entry(),
   );
 }
 
-class _AccountAction extends StatelessWidget {
-  const _AccountAction();
+class _Entry extends StatefulWidget {
+  const _Entry();
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: client.auth.authInfoListenable,
-    builder: (context, _, _) => TextButton(
-      style: TextButton.styleFrom(foregroundColor: white),
-      onPressed: () => Navigator.of(context).push<void>(
-        MaterialPageRoute(builder: (_) => const _AccountScreen()),
-      ),
-      child: Text(client.auth.isAuthenticated ? 'Account' : 'Sign in'),
-    ),
-  );
+  State<_Entry> createState() => _EntryState();
 }
 
-class _AccountScreen extends StatelessWidget {
-  const _AccountScreen();
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('SiteProof account'),
-      actions: [
-        ValueListenableBuilder(
-          valueListenable: client.auth.authInfoListenable,
-          builder: (context, _, _) => client.auth.isAuthenticated
-              ? const _SignOutButton()
-              : const SizedBox.shrink(),
-        ),
-      ],
-    ),
-    body: ValueListenableBuilder(
-      valueListenable: client.auth.authInfoListenable,
-      builder: (context, auth, _) => SignInScreen(
-        child: WorkerScreen(key: ValueKey(auth?.authUserId)),
-      ),
-    ),
-  );
-}
-
-class _LiveContractorRoute extends StatelessWidget {
-  const _LiveContractorRoute();
+class _EntryState extends State<_Entry> {
+  bool _showSignIn = false;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: client.auth.authInfoListenable,
     builder: (context, auth, _) {
-      if (auth == null || !client.auth.isAuthenticated) {
-        return Scaffold(
-          appBar: AppBar(title: const Text('Live contractor sign-in')),
-          body: const SignInScreen(child: SizedBox.shrink()),
+      if (auth != null && client.auth.isAuthenticated) {
+        return _RoleNavigator(key: ValueKey(auth.authUserId));
+      }
+      if (_showSignIn) {
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) setState(() => _showSignIn = false);
+          },
+          child: Scaffold(
+            appBar: AppBar(
+              leading: BackButton(
+                onPressed: () => setState(() => _showSignIn = false),
+              ),
+              title: const Text('SiteProof sign-in'),
+            ),
+            body: const SignInScreen(),
+          ),
         );
       }
-
-      // Destroy live routes, cached jobs and pending creates when the account changes.
-      return ProviderScope(
-        key: ValueKey(auth.authUserId),
-        overrides: [
-          contractorRepositoryProvider.overrideWith(
-            (_) => ServerpodContractorRepository(client.job),
-          ),
-        ],
-        child: ContractorFeature(
-          onClose: () => Navigator.of(context).pop(),
-          actions: const [_SignOutButton()],
-        ),
+      return WelcomeScreen(
+        onSignIn: () => setState(() => _showSignIn = true),
       );
     },
   );
 }
 
-class _SignOutButton extends StatelessWidget {
+class _RoleNavigator extends StatefulWidget {
+  const _RoleNavigator({super.key});
+
+  @override
+  State<_RoleNavigator> createState() => _RoleNavigatorState();
+}
+
+class _RoleNavigatorState extends State<_RoleNavigator> {
+  final _navigator = GlobalKey<NavigatorState>();
+
+  @override
+  Widget build(BuildContext context) => NavigatorPopHandler<Object?>(
+    onPopWithResult: (result) => _navigator.currentState?.maybePop(result),
+    child: Navigator(
+      key: _navigator,
+      onGenerateRoute: (_) => MaterialPageRoute<void>(
+        builder: (context) => WelcomeScreen(
+          actions: const [_SignOutButton()],
+          onOpenLiveContractor: () {
+            final navigator = Navigator.of(context);
+            navigator.push<void>(
+              MaterialPageRoute(
+                builder: (_) => ProviderScope(
+                  overrides: [
+                    contractorRepositoryProvider.overrideWith(
+                      (_) => ServerpodContractorRepository(client.job),
+                    ),
+                  ],
+                  child: ContractorFeature(
+                    onClose: navigator.pop,
+                    actions: const [_SignOutButton()],
+                  ),
+                ),
+              ),
+            );
+          },
+          onOpenLiveWorker: () => Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) => Scaffold(
+                appBar: AppBar(
+                  title: const Text('Worker'),
+                  actions: const [_SignOutButton()],
+                ),
+                body: const WorkerScreen(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _SignOutButton extends StatefulWidget {
   const _SignOutButton();
 
-  Future<void> _signOut(BuildContext context) async {
+  @override
+  State<_SignOutButton> createState() => _SignOutButtonState();
+}
+
+class _SignOutButtonState extends State<_SignOutButton> {
+  bool _signingOut = false;
+
+  Future<void> _signOut() async {
+    setState(() => _signingOut = true);
     try {
       await client.auth.signOutDevice();
     } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not sign out. Try again.')),
-        );
-      }
+      if (mounted) showFeedback(context, 'Could not sign out. Try again.');
+    } finally {
+      if (mounted) setState(() => _signingOut = false);
     }
   }
 
   @override
   Widget build(BuildContext context) => IconButton(
-    onPressed: () => _signOut(context),
+    onPressed: _signingOut ? null : _signOut,
     tooltip: 'Sign out',
     icon: const Icon(Icons.logout),
   );

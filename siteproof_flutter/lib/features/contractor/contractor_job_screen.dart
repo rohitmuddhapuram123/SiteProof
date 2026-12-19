@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'contractor_evidence_screen.dart';
 import 'contractor_repository.dart';
+import 'contractor_site_location.dart';
 import 'contractor_state.dart';
 import 'contractor_ui.dart';
 
@@ -85,6 +86,18 @@ class ContractorJobScreen extends ConsumerWidget {
                   MutedText('${formatMetres(job.site.radiusMetres)} radius'),
                 ],
               ),
+              if (!isDemo)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => openSiteInMaps(
+                      context,
+                      SiteLocation(job.site.latitude, job.site.longitude),
+                    ),
+                    icon: const Icon(Icons.map_outlined),
+                    label: const Text('Open in Google Maps'),
+                  ),
+                ),
             ],
           ),
         ),

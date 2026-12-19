@@ -38,23 +38,28 @@ void main() {
     expect(jpeg.lengthInBytes, lessThanOrEqualTo(409600));
   });
 
-  testWidgets('welcome preserves demos and opens the live worker entry', (
-    tester,
-  ) async {
-    var tapped = false;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: WelcomeScreen(
-          onOpenLiveWorker: () => tapped = true,
-          onOpenLiveContractor: () {},
+  testWidgets(
+    'role selection opens the live worker and hides development demos',
+    (
+      tester,
+    ) async {
+      var tapped = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WelcomeScreen(
+            onOpenLiveWorker: () => tapped = true,
+            onOpenLiveContractor: () {},
+          ),
         ),
-      ),
-    );
-    expect(find.text('Contractor'), findsOneWidget);
-    expect(find.text('Worker'), findsOneWidget);
-    await tester.tap(find.text('Live worker'));
-    expect(tapped, isTrue);
-  });
+      );
+      expect(find.text('Contractor'), findsOneWidget);
+      expect(find.text('Worker'), findsOneWidget);
+      expect(find.text('Contractor demo'), findsNothing);
+      expect(find.text('Worker demo'), findsNothing);
+      await tester.tap(find.text('Worker'));
+      expect(tapped, isTrue);
+    },
+  );
 
   testWidgets(
     'live worker opens a server checklist and requires a photo and location',
@@ -63,6 +68,14 @@ void main() {
         ProviderScope(
           overrides: [
             liveWorkerRepositoryProvider.overrideWithValue(_Worker()),
+            arrivalLocationProvider.overrideWithValue(
+              (_) async => EvidenceLocation(
+                latitude: 17,
+                longitude: 78,
+                accuracy: 10,
+                recordedAt: DateTime.now().toUtc(),
+              ),
+            ),
           ],
           child: const MaterialApp(home: Scaffold(body: WorkerScreen())),
         ),
@@ -70,7 +83,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Server gate job'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Photograph the gate'));
+      await tester.tap(find.text("I've reached the destination"));
+      await tester.pumpAndSettle();
+      final task = find.text('Photograph the gate');
+      await tester.ensureVisible(task);
+      await tester.tap(task);
       await tester.pumpAndSettle();
       final upload = find.ancestor(
         of: find.text('Upload evidence'),
@@ -203,7 +220,7 @@ class _Worker implements LiveWorkerRepository {
     id: '1',
     title: 'Server gate job',
     site: 'Gate',
-    radiusMeters: 100,
+    siteLocation: (latitude: 17, longitude: 78, radiusMeters: 100),
     items: [ChecklistItem('2', 'Photograph the gate')],
     itemCount: 1,
   );
@@ -217,7 +234,7 @@ class _Worker implements LiveWorkerRepository {
           id: '1',
           title: 'Server gate job',
           site: 'Gate',
-          radiusMeters: 100,
+          siteLocation: (latitude: 17, longitude: 78, radiusMeters: 100),
           items: [ChecklistItem('2', 'Photograph the gate', isComplete: true)],
           approvedCount: 1,
           itemCount: 1,
@@ -226,14 +243,4 @@ class _Worker implements LiveWorkerRepository {
 
   @override
   Future<WorkerJob> join(String code) async => job;
-
-  @override
-  Future<void> submit(
-    WorkerJob job,
-    ChecklistItem item,
-    EvidencePhoto photo,
-    EvidenceLocation location,
-  ) {
-    throw StateError('This test must not submit evidence');
-  }
 }

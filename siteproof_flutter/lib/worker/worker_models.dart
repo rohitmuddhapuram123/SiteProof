@@ -1,12 +1,18 @@
 import 'dart:typed_data';
 
+typedef WorkerSite = ({
+  double latitude,
+  double longitude,
+  int radiusMeters,
+});
+
 class WorkerJob {
   const WorkerJob({
     required this.id,
     required this.title,
     required this.site,
     required this.items,
-    this.radiusMeters,
+    this.siteLocation,
     this.approvedCount = 0,
     this.itemCount = 0,
   });
@@ -15,7 +21,7 @@ class WorkerJob {
   final String title;
   final String site;
   final List<ChecklistItem> items;
-  final int? radiusMeters;
+  final WorkerSite? siteLocation;
   final int approvedCount;
   final int itemCount;
 }

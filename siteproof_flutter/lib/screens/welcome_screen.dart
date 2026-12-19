@@ -1,28 +1,25 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
-import '../features/contractor/contractor_feature.dart';
 import '../features/contractor/contractor_ui.dart';
-import '../worker/worker_screen.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({
     super.key,
-    this.accountAction,
+    this.actions = const [],
+    this.onSignIn,
     this.onOpenLiveContractor,
     this.onOpenLiveWorker,
   });
 
-  final Widget? accountAction;
+  final List<Widget> actions;
+  final VoidCallback? onSignIn;
   final VoidCallback? onOpenLiveContractor;
   final VoidCallback? onOpenLiveWorker;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('SiteProof'),
-      actions: [?accountAction],
-    ),
+    appBar: AppBar(title: const Text('SiteProof'), actions: actions),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(20),
@@ -35,80 +32,32 @@ class WelcomeScreen extends StatelessWidget {
                 children: [
                   const _WelcomeBanner(),
                   const SizedBox(height: 22),
-                  if (onOpenLiveContractor case final open?) ...[
-                    const Heading('Live jobs'),
-                    const SizedBox(height: 10),
-                    _RoleCard(
-                      icon: Icons.domain_outlined,
-                      title: 'Live contractor',
-                      description: 'Sign in to create and manage your jobs.',
-                      onTap: open,
+                  if (onSignIn case final signIn?)
+                    FilledButton(
+                      onPressed: signIn,
+                      child: const Text('Sign in with email'),
                     ),
-                    if (onOpenLiveWorker case final openWorker?) ...[
-                      const SizedBox(height: 10),
+                  if (onOpenLiveContractor != null ||
+                      onOpenLiveWorker != null) ...[
+                    const Heading('Choose your role'),
+                    const SizedBox(height: 12),
+                    if (onOpenLiveContractor case final open?)
                       _RoleCard(
-                        icon: Icons.engineering_outlined,
-                        title: 'Live worker',
-                        description:
-                            'Sign in to join jobs from your contractor.',
-                        onTap: openWorker,
-                      ),
-                    ],
-                    const SizedBox(height: 22),
-                  ],
-                  const Heading('Choose your role'),
-                  const SizedBox(height: 8),
-                  const MutedText(
-                    'Demo mode · Both roles share data in this app session. '
-                    'Changes reset when the app restarts.',
-                  ),
-                  const SizedBox(height: 16),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final navigator = Navigator.of(context);
-                      final contractor = _RoleCard(
                         icon: Icons.assignment_outlined,
                         title: 'Contractor',
                         description: 'Create jobs and review site evidence.',
-                        onTap: () => navigator.push<void>(
-                          MaterialPageRoute(
-                            builder: (_) => ContractorFeature(
-                              onClose: () => navigator.pop(),
-                            ),
-                          ),
-                        ),
-                      );
-                      final worker = _RoleCard(
+                        onTap: open,
+                      ),
+                    if (onOpenLiveWorker case final open?) ...[
+                      const SizedBox(height: 10),
+                      _RoleCard(
                         icon: Icons.engineering_outlined,
                         title: 'Worker',
                         description: 'Join a job and capture site evidence.',
-                        onTap: () => navigator.push<void>(
-                          MaterialPageRoute(
-                            builder: (_) => Scaffold(
-                              appBar: AppBar(title: const Text('Worker demo')),
-                              body: const WorkerScreen(demo: true),
-                            ),
-                          ),
-                        ),
-                      );
-                      if (constraints.maxWidth < 600) {
-                        return Column(
-                          children: [
-                            contractor,
-                            const SizedBox(height: 10),
-                            worker,
-                          ],
-                        );
-                      }
-                      return Row(
-                        children: [
-                          Expanded(child: contractor),
-                          const SizedBox(width: 14),
-                          Expanded(child: worker),
-                        ],
-                      );
-                    },
-                  ),
+                        onTap: open,
+                      ),
+                    ],
+                  ],
                 ],
               ),
             ),

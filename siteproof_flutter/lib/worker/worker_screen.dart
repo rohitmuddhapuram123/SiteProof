@@ -2,8 +2,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
-import 'dart:math' as math;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'capture_screen.dart';
@@ -19,17 +17,8 @@ final evidenceCaptureProvider =
           ),
     );
 
-class _WorkerSession {
-  final jobs = <String, WorkerJob>{};
-  final submitted = <String, Set<String>>{};
-}
-
-final _demoWorkerSessionProvider = Provider((ref) => _WorkerSession());
-
 class WorkerScreen extends ConsumerStatefulWidget {
-  const WorkerScreen({super.key, this.demo = false});
-
-  final bool demo;
+  const WorkerScreen({super.key});
 
   @override
   ConsumerState<WorkerScreen> createState() => _WorkerScreenState();
@@ -37,11 +26,7 @@ class WorkerScreen extends ConsumerStatefulWidget {
 
 class _WorkerScreenState extends ConsumerState<WorkerScreen> {
   final _code = TextEditingController();
-  late final _session = widget.demo
-      ? ref.read(_demoWorkerSessionProvider)
-      : _WorkerSession();
-  Map<String, WorkerJob> get _jobs => _session.jobs;
-  Map<String, Set<String>> get _submitted => _session.submitted;
+  final _jobs = <String, WorkerJob>{};
   bool _joining = false;
   bool _fetching = false;
   String? _jobsError;
@@ -50,7 +35,7 @@ class _WorkerScreenState extends ConsumerState<WorkerScreen> {
   @override
   void initState() {
     super.initState();
-    if (!widget.demo) _loadLiveJobs();
+    _loadLiveJobs();
   }
 
   Future<void> _loadLiveJobs({WorkerJob? open}) async {
@@ -107,9 +92,7 @@ class _WorkerScreenState extends ConsumerState<WorkerScreen> {
       _error = null;
     });
     try {
-      final job = await ref
-          .read(workerRepositoryProvider(widget.demo))
-          .join(code);
+      final job = await ref.read(liveWorkerRepositoryProvider).join(code);
       if (!mounted) return;
       _code.clear();
       setState(() => _jobs[job.id] = job);
@@ -126,13 +109,11 @@ class _WorkerScreenState extends ConsumerState<WorkerScreen> {
   }
 
   Future<void> _openJob(WorkerJob job) async {
-    if (!widget.demo) _jobs[job.id] = job;
+    _jobs[job.id] = job;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => _ChecklistScreen(
           job: job,
-          demo: widget.demo,
-          submitted: _submitted.putIfAbsent(job.id, () => <String>{}),
           onRefresh: (updated) {
             if (mounted) _jobs[updated.id] = updated;
           },
@@ -149,11 +130,7 @@ class _WorkerScreenState extends ConsumerState<WorkerScreen> {
       children: [
         Text('Worker workspace', style: theme.textTheme.headlineMedium),
         const SizedBox(height: 8),
-        Text(
-          widget.demo
-              ? 'Demo mode · Photos and locations stay in this app session.'
-              : 'Join a site job using the code from your contractor.',
-        ),
+        const Text('Join a site job using the code from your contractor.'),
         const SizedBox(height: 24),
         Text('Join a job', style: theme.textTheme.titleLarge),
         const SizedBox(height: 12),
@@ -169,9 +146,6 @@ class _WorkerScreenState extends ConsumerState<WorkerScreen> {
           },
           decoration: InputDecoration(
             labelText: 'Job code',
-            helperText: widget.demo
-                ? 'Demo code: ${DemoWorkerRepository.code}'
-                : null,
             errorText: _error,
             prefixIcon: const Icon(Icons.pin_outlined),
           ),
@@ -186,7 +160,7 @@ class _WorkerScreenState extends ConsumerState<WorkerScreen> {
         const SizedBox(height: 28),
         Text('Joined jobs', style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
-        if (!widget.demo && !_fetching)
+        if (!_fetching)
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
@@ -206,15 +180,12 @@ class _WorkerScreenState extends ConsumerState<WorkerScreen> {
             child: ListTile(
               title: Text(job.title),
               subtitle: Text(
-                widget.demo
-                    ? '${_submitted[job.id]?.length ?? 0} of ${job.items.length} items submitted'
-                    : '${job.approvedCount} of ${job.itemCount} items approved',
+                '${job.approvedCount} of ${job.itemCount} items approved',
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: _fetching || _joining
                   ? null
-                  : () =>
-                        widget.demo ? _openJob(job) : _loadLiveJobs(open: job),
+                  : () => _loadLiveJobs(open: job),
             ),
           ),
       ],
@@ -225,15 +196,11 @@ class _WorkerScreenState extends ConsumerState<WorkerScreen> {
 class _ChecklistScreen extends ConsumerStatefulWidget {
   const _ChecklistScreen({
     required this.job,
-    required this.submitted,
-    required this.demo,
     required this.onRefresh,
   });
 
   final WorkerJob job;
-  final Set<String> submitted;
   final ValueChanged<WorkerJob> onRefresh;
-  final bool demo;
 
   @override
   ConsumerState<_ChecklistScreen> createState() => _ChecklistScreenState();
@@ -242,10 +209,13 @@ class _ChecklistScreen extends ConsumerStatefulWidget {
 class _ChecklistScreenState extends ConsumerState<_ChecklistScreen> {
   late var _job = widget.job;
   bool _refreshing = false;
+  bool _checkingArrival = false;
+  bool _arrived = false;
   String? _refreshError;
+  String? _arrivalError;
 
   Future<void> _refresh() async {
-    if (_refreshing) return;
+    if (_refreshing || _checkingArrival) return;
     setState(() {
       _refreshing = true;
       _refreshError = null;
@@ -253,7 +223,13 @@ class _ChecklistScreenState extends ConsumerState<_ChecklistScreen> {
     try {
       final job = await ref.read(liveWorkerRepositoryProvider).getJob(_job.id);
       if (!mounted) return;
-      setState(() => _job = job);
+      setState(() {
+        if (job.siteLocation != _job.siteLocation) {
+          _arrived = false;
+          _arrivalError = null;
+        }
+        _job = job;
+      });
       widget.onRefresh(job);
     } catch (error) {
       if (mounted) {
@@ -268,33 +244,73 @@ class _ChecklistScreenState extends ConsumerState<_ChecklistScreen> {
     }
   }
 
-  Future<void> _openItem(ChecklistItem item) async {
-    final saved = await Navigator.of(context).push<bool>(
+  Future<void> _openDirections(WorkerSite site) async {
+    try {
+      if (await ref.read(workerMapsLauncherProvider)(
+        workerDirectionsUrl(site),
+      )) {
+        return;
+      }
+    } catch (_) {
+      // The device or browser may block an external app.
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open Google Maps. Try again.')),
+      );
+    }
+  }
+
+  Future<void> _checkArrival(WorkerSite site) async {
+    if (_checkingArrival || _refreshing) return;
+    setState(() {
+      _checkingArrival = true;
+      _arrived = false;
+      _arrivalError = null;
+    });
+    try {
+      final location = await ref.read(arrivalLocationProvider)(
+        site.radiusMeters,
+      );
+      if (!mounted) return;
+      verifyWorkerArrival(site, location);
+      setState(() => _arrived = true);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _arrivalError = error is WorkerFailure
+              ? error.message
+              : 'Could not check your location. Try again.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _checkingArrival = false);
+    }
+  }
+
+  void _openItem(ChecklistItem item, WorkerSite site) {
+    Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) =>
-            _EvidenceScreen(job: _job, item: item, demo: widget.demo),
+        builder: (_) => _EvidenceScreen(site: site, item: item),
       ),
     );
-    if (mounted && saved == true) {
-      setState(() => widget.submitted.add(item.id));
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     final job = _job;
     final theme = Theme.of(context);
-    final completed = widget.demo ? widget.submitted.length : job.approvedCount;
+    final completed = job.approvedCount;
+    final site = job.siteLocation;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Site checklist'),
         actions: [
-          if (!widget.demo)
-            IconButton(
-              tooltip: 'Refresh checklist',
-              onPressed: _refreshing ? null : _refresh,
-              icon: const Icon(Icons.refresh),
-            ),
+          IconButton(
+            tooltip: 'Refresh checklist',
+            onPressed: _refreshing || _checkingArrival ? null : _refresh,
+            icon: const Icon(Icons.refresh),
+          ),
         ],
       ),
       body: _WorkerContent(
@@ -302,20 +318,53 @@ class _ChecklistScreenState extends ConsumerState<_ChecklistScreen> {
           Text(job.title, style: theme.textTheme.headlineMedium),
           const SizedBox(height: 4),
           Text(job.site),
-          if (widget.demo) const Text('Demo checklist'),
-          if (!widget.demo)
+          if (site != null) ...[
+            const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(
-                    builder: (_) => WorkerProofHistory(job: job),
-                  ),
-                ),
-                icon: const Icon(Icons.history),
-                label: const Text('Evidence history'),
+              child: OutlinedButton.icon(
+                onPressed: () => _openDirections(site),
+                icon: const Icon(Icons.directions_outlined),
+                label: const Text('Get location on Google Maps'),
               ),
             ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.icon(
+                onPressed: _checkingArrival || _refreshing
+                    ? null
+                    : () => _checkArrival(site),
+                icon: const Icon(Icons.my_location),
+                label: Text(
+                  _checkingArrival
+                      ? 'Checking location…'
+                      : "I've reached the destination",
+                ),
+              ),
+            ),
+            if (_arrived)
+              const Text(
+                'Arrival confirmed. Select a task to capture evidence.',
+              ),
+            if (_arrivalError case final message?)
+              Text(message, style: TextStyle(color: theme.colorScheme.error)),
+          ] else
+            const Text(
+              'Site location is unavailable. Refresh the checklist to try again.',
+            ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => WorkerProofHistory(job: job),
+                ),
+              ),
+              icon: const Icon(Icons.history),
+              label: const Text('Evidence history'),
+            ),
+          ),
           if (_refreshing) const LinearProgressIndicator(),
           if (_refreshError case final message?)
             Text(message, style: TextStyle(color: theme.colorScheme.error)),
@@ -326,7 +375,7 @@ class _ChecklistScreenState extends ConsumerState<_ChecklistScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            '$completed of ${job.items.length} items ${widget.demo ? 'submitted' : 'approved'}',
+            '$completed of ${job.items.length} items approved',
           ),
           const SizedBox(height: 20),
           if (job.items.isEmpty)
@@ -335,23 +384,18 @@ class _ChecklistScreenState extends ConsumerState<_ChecklistScreen> {
             Card(
               child: ListTile(
                 leading: Icon(
-                  (widget.demo
-                          ? widget.submitted.contains(item.id)
-                          : item.isComplete)
+                  item.isComplete
                       ? Icons.check_circle_outline
                       : Icons.radio_button_unchecked,
                 ),
                 title: Text(item.title),
                 subtitle: Text(
-                  widget.demo && widget.submitted.contains(item.id)
-                      ? 'Saved in demo'
-                      : item.isComplete
-                      ? 'Approved'
-                      : 'Photo and location required',
+                  item.isComplete ? 'Approved' : 'Photo and location required',
                 ),
                 trailing: const Icon(Icons.chevron_right),
-                enabled: !widget.submitted.contains(item.id),
-                onTap: () => _openItem(item),
+                onTap: _arrived && !_refreshing && site != null
+                    ? () => _openItem(item, site)
+                    : null,
               ),
             ),
         ],
@@ -362,14 +406,12 @@ class _ChecklistScreenState extends ConsumerState<_ChecklistScreen> {
 
 class _EvidenceScreen extends ConsumerStatefulWidget {
   const _EvidenceScreen({
-    required this.job,
+    required this.site,
     required this.item,
-    required this.demo,
   });
 
-  final WorkerJob job;
+  final WorkerSite site;
   final ChecklistItem item;
-  final bool demo;
 
   @override
   ConsumerState<_EvidenceScreen> createState() => _EvidenceScreenState();
@@ -403,8 +445,8 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
     await _perform(() async {
       final location = await ref.read(evidenceLocationProvider)();
       if (!mounted) return;
-      final maxAccuracy = math.min(30, widget.job.radiusMeters ?? 30);
-      if (!widget.demo && location.accuracy > maxAccuracy) {
+      final maxAccuracy = workerGpsAccuracyLimit(widget.site.radiusMeters);
+      if (location.accuracy > maxAccuracy) {
         throw WorkerFailure(
           'GPS accuracy is ±${location.accuracy.ceil()} m. Move to an open area and retry for ±$maxAccuracy m or better.',
         );
@@ -416,13 +458,6 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
   Future<void> _submit(EvidencePhoto photo, EvidenceLocation location) async {
     if (_busy) return;
     await _perform(() async {
-      if (widget.demo) {
-        await ref
-            .read(workerRepositoryProvider(true))
-            .submit(widget.job, widget.item, photo, location);
-        if (mounted) Navigator.of(context).pop(true);
-        return;
-      }
       final proof = await ref
           .read(liveEvidenceRepositoryProvider)
           .submit(_upload, widget.item, photo, location);
@@ -465,8 +500,6 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
         body: _WorkerContent(
           children: [
             Text(widget.item.title, style: theme.textTheme.headlineSmall),
-            if (widget.demo)
-              const Text('Demo evidence stays here. Location is unverified.'),
             const SizedBox(height: 16),
             if (_confirmed case final message?) Text(message),
             if (photo != null) ...[
@@ -483,10 +516,8 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
               Text(
                 '${(photo.jpeg.length / 1024).toStringAsFixed(1)} KB · JPEG',
               ),
-              if (!widget.demo) ...[
-                Text('${photo.jpeg.lengthInBytes} bytes'),
-                Text('Captured ${photo.capturedAt.toIso8601String()}'),
-              ],
+              Text('${photo.jpeg.lengthInBytes} bytes'),
+              Text('Captured ${photo.capturedAt.toIso8601String()}'),
               const SizedBox(height: 12),
             ],
             OutlinedButton.icon(
@@ -509,7 +540,7 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
                   'Location attached · accuracy ±${location.accuracy.ceil()} m',
                 ),
               ),
-            if (!widget.demo && location != null) ...[
+            if (location != null) ...[
               Text(
                 '${location.latitude.toStringAsFixed(6)}, ${location.longitude.toStringAsFixed(6)}',
               ),
@@ -532,12 +563,8 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
               onPressed: _busy || photo == null || location == null
                   ? null
                   : () => _submit(photo, location),
-              icon: Icon(
-                widget.demo ? Icons.check : Icons.cloud_upload_outlined,
-              ),
-              label: Text(
-                widget.demo ? 'Save demo evidence' : 'Upload evidence',
-              ),
+              icon: const Icon(Icons.cloud_upload_outlined),
+              label: const Text('Upload evidence'),
             ),
           ],
         ),

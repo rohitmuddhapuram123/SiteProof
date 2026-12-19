@@ -9,6 +9,10 @@ class ServerpodContractorRepository
   ServerpodContractorRepository(this._job, {api.EndpointEvidence? evidence})
     : _evidence = evidence ?? (_job.caller as api.Client).evidence;
 
+  static final _liveJoinCode = RegExp(
+    r'^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$',
+  );
+
   final api.EndpointJob _job;
   final api.EndpointEvidence _evidence;
   final _pendingCreates = <String, api.UuidValue>{};
@@ -73,6 +77,12 @@ class ServerpodContractorRepository
           _forgetCreate(fingerprint, requestId);
         }
         rethrow;
+      }
+      if (details.latitude != draft.latitude ||
+          details.longitude != draft.longitude) {
+        throw const ContractorFailure(
+          'The saved site location differs from the selected coordinates. Check the job before sharing its code.',
+        );
       }
       final job = _details(details);
       _forgetCreate(fingerprint, requestId);
@@ -241,6 +251,11 @@ class ServerpodContractorRepository
     final code = details.joinCode;
     if (details.job.role != api.JobRole.contractor || code == null) {
       throw const ContractorFailure('This job is unavailable to your account.');
+    }
+    if (code.length != 8 || !_liveJoinCode.hasMatch(code)) {
+      throw const ContractorFailure(
+        'The server returned an invalid join code. Refresh the job and contact support if it persists.',
+      );
     }
     return code;
   }

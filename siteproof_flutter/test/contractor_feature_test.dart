@@ -10,6 +10,8 @@ import 'package:siteproof/features/contractor/contractor_repository.dart';
 import 'package:siteproof/features/contractor/contractor_state.dart';
 import 'package:siteproof/features/contractor/contractor_ui.dart';
 
+import 'fixtures/contractor_repository.dart';
+
 Future<void> _showContractor(
   WidgetTester tester, {
   ContractorRepository? repository,
@@ -22,8 +24,9 @@ Future<void> _showContractor(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        if (repository != null)
-          contractorRepositoryProvider.overrideWithValue(repository),
+        contractorRepositoryProvider.overrideWithValue(
+          repository ?? FixtureContractorRepository(),
+        ),
       ],
       child: MaterialApp(
         theme: contractorTheme(),

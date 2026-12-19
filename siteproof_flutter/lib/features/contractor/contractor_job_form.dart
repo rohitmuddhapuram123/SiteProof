@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'contractor_repository.dart';
+import 'contractor_site_location.dart';
 import 'contractor_state.dart';
 import 'contractor_ui.dart';
 
@@ -15,6 +16,7 @@ class ContractorJobForm extends ConsumerStatefulWidget {
 
 class _ContractorJobFormState extends ConsumerState<ContractorJobForm> {
   final _form = GlobalKey<FormState>();
+  final _site = GlobalKey<FormFieldState<SiteLocation>>();
   final _name = TextEditingController();
   final _description = TextEditingController();
   final _latitude = TextEditingController();
@@ -81,6 +83,14 @@ class _ContractorJobFormState extends ConsumerState<ContractorJobForm> {
       return;
     }
     final state = ref.read(contractorJobsProvider.notifier);
+    final isDemo = ref.read(contractorRepositoryProvider).isDemo;
+    final site = isDemo
+        ? SiteLocation.fromCoordinates(_latitude.text, _longitude.text)
+        : _site.currentState?.value;
+    if (site == null) {
+      setState(() => _error = 'Choose the site location.');
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -91,8 +101,8 @@ class _ContractorJobFormState extends ConsumerState<ContractorJobForm> {
         JobDraft(
           title: _name.text.trim(),
           description: _description.text.trim(),
-          latitude: double.parse(_latitude.text.trim()),
-          longitude: double.parse(_longitude.text.trim()),
+          latitude: site.latitude,
+          longitude: site.longitude,
           radiusMetres: double.parse(_radius.text.trim()),
           checklistTitles: _items.map((item) => item.text.trim()),
         ),
@@ -159,38 +169,44 @@ class _ContractorJobFormState extends ConsumerState<ContractorJobForm> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final latitude = _numberField(
-                        controller: _latitude,
-                        label: 'Latitude',
-                        validator: (value) => _coordinate(value, 90),
-                        signed: true,
-                      );
-                      final longitude = _numberField(
-                        controller: _longitude,
-                        label: 'Longitude',
-                        validator: (value) => _coordinate(value, 180),
-                        signed: true,
-                      );
-                      return constraints.maxWidth < 430
-                          ? Column(
-                              children: [
-                                latitude,
-                                const SizedBox(height: 12),
-                                longitude,
-                              ],
-                            )
-                          : Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(child: latitude),
-                                const SizedBox(width: 12),
-                                Expanded(child: longitude),
-                              ],
-                            );
-                    },
-                  ),
+                  if (!isDemo)
+                    ContractorSiteLocationField(
+                      fieldKey: _site,
+                      enabled: !_saving,
+                    )
+                  else
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final latitude = _numberField(
+                          controller: _latitude,
+                          label: 'Latitude',
+                          validator: (value) => _coordinate(value, 90),
+                          signed: true,
+                        );
+                        final longitude = _numberField(
+                          controller: _longitude,
+                          label: 'Longitude',
+                          validator: (value) => _coordinate(value, 180),
+                          signed: true,
+                        );
+                        return constraints.maxWidth < 430
+                            ? Column(
+                                children: [
+                                  latitude,
+                                  const SizedBox(height: 12),
+                                  longitude,
+                                ],
+                              )
+                            : Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(child: latitude),
+                                  const SizedBox(width: 12),
+                                  Expanded(child: longitude),
+                                ],
+                              );
+                      },
+                    ),
                   const SizedBox(height: 12),
                   _numberField(
                     controller: _radius,
