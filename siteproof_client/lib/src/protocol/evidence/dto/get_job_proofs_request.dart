@@ -21,12 +21,14 @@ abstract class GetJobProofsRequest
     required this.jobId,
     this.status,
     this.page,
+    this.includeBefore,
   });
 
   factory GetJobProofsRequest({
     required int jobId,
     _i4tppuuz.ProofStatus? status,
     _ibge3pfn.PageRequest? page,
+    bool? includeBefore,
   }) = _GetJobProofsRequestImpl;
 
   factory GetJobProofsRequest.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -42,6 +44,9 @@ abstract class GetJobProofsRequest
           : _i0dx4aya.Protocol().deserialize<_ibge3pfn.PageRequest>(
               jsonSerialization['page'],
             ),
+      includeBefore: jsonSerialization['includeBefore'] == null
+          ? null
+          : _isc.BoolJsonExtension.fromJson(jsonSerialization['includeBefore']),
     );
   }
 
@@ -51,6 +56,8 @@ abstract class GetJobProofsRequest
 
   _ibge3pfn.PageRequest? page;
 
+  bool? includeBefore;
+
   /// Returns a shallow copy of this [GetJobProofsRequest]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
@@ -58,6 +65,7 @@ abstract class GetJobProofsRequest
     int? jobId,
     _i4tppuuz.ProofStatus? status,
     _ibge3pfn.PageRequest? page = const _UndefinedGetJobProofsRequest$page(),
+    bool? includeBefore,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -66,6 +74,7 @@ abstract class GetJobProofsRequest
       'jobId': jobId,
       if (status != null) 'status': status?.toJson(),
       if (page != null) 'page': page?.toJson(),
+      if (includeBefore != null) 'includeBefore': includeBefore,
     };
   }
 
@@ -76,6 +85,7 @@ abstract class GetJobProofsRequest
       'jobId': jobId,
       if (status != null) 'status': status?.toJson(),
       if (page != null) 'page': page?.toJsonForProtocol(),
+      if (includeBefore != null) 'includeBefore': includeBefore,
     };
   }
 
@@ -97,10 +107,12 @@ class _GetJobProofsRequestImpl extends GetJobProofsRequest {
     required int jobId,
     _i4tppuuz.ProofStatus? status,
     _ibge3pfn.PageRequest? page,
+    bool? includeBefore,
   }) : super._(
          jobId: jobId,
          status: status,
          page: page,
+         includeBefore: includeBefore,
        );
 
   /// Returns a shallow copy of this [GetJobProofsRequest]
@@ -111,11 +123,15 @@ class _GetJobProofsRequestImpl extends GetJobProofsRequest {
     int? jobId,
     Object? status = _Undefined,
     _ibge3pfn.PageRequest? page = const _UndefinedGetJobProofsRequest$page(),
+    Object? includeBefore = _Undefined,
   }) {
     return GetJobProofsRequest(
       jobId: jobId ?? this.jobId,
       status: status is _i4tppuuz.ProofStatus? ? status : this.status,
       page: page is _isc.UndefinedSentinel ? this.page?.copyWith() : page,
+      includeBefore: includeBefore is bool?
+          ? includeBefore
+          : this.includeBefore,
     );
   }
 }

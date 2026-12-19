@@ -16,6 +16,7 @@ import 'package:serverpod/serverpod.dart' as _is;
 import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
     as _iacs;
 import 'package:siteproof_server/src/generated/protocol.dart' as _iwsyr4n7;
+import '../../evidence/dto/proof_stage.dart' as _igbpznb8;
 import '../../evidence/dto/proof_status.dart' as _i4tppuuz;
 import '../../evidence/models/proof_upload.dart' as _iq06jnrr;
 
@@ -39,6 +40,8 @@ abstract class Proof implements _is.TableRow<int?>, _is.ProtocolSerialization {
     this.reviewedByUser,
     this.reviewedAt,
     this.reviewNote,
+    this.stage,
+    this.beforeProofId,
   });
 
   factory Proof({
@@ -60,6 +63,8 @@ abstract class Proof implements _is.TableRow<int?>, _is.ProtocolSerialization {
     _iacs.AuthUser? reviewedByUser,
     DateTime? reviewedAt,
     String? reviewNote,
+    _igbpznb8.ProofStage? stage,
+    int? beforeProofId,
   }) = _ProofImpl;
 
   factory Proof.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -112,6 +117,12 @@ abstract class Proof implements _is.TableRow<int?>, _is.ProtocolSerialization {
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['reviewedAt']),
       reviewNote: jsonSerialization['reviewNote'] as String?,
+      stage: jsonSerialization['stage'] == null
+          ? null
+          : _igbpznb8.ProofStage.fromJson(
+              (jsonSerialization['stage'] as String),
+            ),
+      beforeProofId: jsonSerialization['beforeProofId'] as int?,
     );
   }
 
@@ -156,6 +167,10 @@ abstract class Proof implements _is.TableRow<int?>, _is.ProtocolSerialization {
 
   String? reviewNote;
 
+  _igbpznb8.ProofStage? stage;
+
+  int? beforeProofId;
+
   @override
   _is.Table<int?> get table => t;
 
@@ -181,6 +196,8 @@ abstract class Proof implements _is.TableRow<int?>, _is.ProtocolSerialization {
     _iacs.AuthUser? reviewedByUser = const _UndefinedProof$workerUser(),
     DateTime? reviewedAt = const _is.$UndefinedDateTime(),
     String? reviewNote,
+    _igbpznb8.ProofStage? stage,
+    int? beforeProofId,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -205,6 +222,8 @@ abstract class Proof implements _is.TableRow<int?>, _is.ProtocolSerialization {
       if (reviewedByUser != null) 'reviewedByUser': reviewedByUser?.toJson(),
       if (reviewedAt != null) 'reviewedAt': reviewedAt?.toJson(),
       if (reviewNote != null) 'reviewNote': reviewNote,
+      if (stage != null) 'stage': stage?.toJson(),
+      if (beforeProofId != null) 'beforeProofId': beforeProofId,
     };
   }
 
@@ -281,6 +300,8 @@ class _ProofImpl extends Proof {
     _iacs.AuthUser? reviewedByUser,
     DateTime? reviewedAt,
     String? reviewNote,
+    _igbpznb8.ProofStage? stage,
+    int? beforeProofId,
   }) : super._(
          id: id,
          uploadId: uploadId,
@@ -300,6 +321,8 @@ class _ProofImpl extends Proof {
          reviewedByUser: reviewedByUser,
          reviewedAt: reviewedAt,
          reviewNote: reviewNote,
+         stage: stage,
+         beforeProofId: beforeProofId,
        );
 
   /// Returns a shallow copy of this [Proof]
@@ -325,6 +348,8 @@ class _ProofImpl extends Proof {
     _iacs.AuthUser? reviewedByUser = const _UndefinedProof$workerUser(),
     DateTime? reviewedAt = const _is.$UndefinedDateTime(),
     Object? reviewNote = _Undefined,
+    Object? stage = _Undefined,
+    Object? beforeProofId = _Undefined,
   }) {
     return Proof(
       id: id is int? ? id : this.id,
@@ -355,6 +380,8 @@ class _ProofImpl extends Proof {
           ? this.reviewedAt
           : reviewedAt,
       reviewNote: reviewNote is String? ? reviewNote : this.reviewNote,
+      stage: stage is _igbpznb8.ProofStage? ? stage : this.stage,
+      beforeProofId: beforeProofId is int? ? beforeProofId : this.beforeProofId,
     );
   }
 }
@@ -444,6 +471,18 @@ class ProofUpdateTable extends _is.UpdateTable<ProofTable> {
     table.reviewNote,
     value,
   );
+
+  _is.ColumnValue<_igbpznb8.ProofStage, _igbpznb8.ProofStage> stage(
+    _igbpznb8.ProofStage? value,
+  ) => _is.ColumnValue(
+    table.stage,
+    value,
+  );
+
+  _is.ColumnValue<int, int> beforeProofId(int? value) => _is.ColumnValue(
+    table.beforeProofId,
+    value,
+  );
 }
 
 class ProofTable extends _is.Table<int?> {
@@ -506,6 +545,15 @@ class ProofTable extends _is.Table<int?> {
       'reviewNote',
       this,
     );
+    stage = _is.ColumnEnum(
+      'stage',
+      this,
+      _is.EnumSerialization.byName,
+    );
+    beforeProofId = _is.ColumnInt(
+      'beforeProofId',
+      this,
+    );
   }
 
   late final ProofUpdateTable updateTable;
@@ -543,6 +591,10 @@ class ProofTable extends _is.Table<int?> {
   late final _is.ColumnDateTime reviewedAt;
 
   late final _is.ColumnString reviewNote;
+
+  late final _is.ColumnEnum<_igbpznb8.ProofStage> stage;
+
+  late final _is.ColumnInt beforeProofId;
 
   _iq06jnrr.ProofUploadTable get upload {
     if (_upload != null) return _upload!;
@@ -600,6 +652,8 @@ class ProofTable extends _is.Table<int?> {
     reviewedByUserId,
     reviewedAt,
     reviewNote,
+    stage,
+    beforeProofId,
   ];
 
   @override

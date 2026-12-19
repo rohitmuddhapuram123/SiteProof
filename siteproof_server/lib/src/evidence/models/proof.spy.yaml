@@ -16,9 +16,14 @@ fields:
   reviewedByUser: module:serverpod_auth_core:AuthUser?, relation(optional)
   reviewedAt: DateTime?
   reviewNote: String?
+  stage: ProofStage?
+  beforeProofId: int?, relation(parent=siteproof_proof)
 indexes:
   siteproof_proof_upload_uidx:
     fields: uploadId
+    unique: true
+  siteproof_proof_before_uidx:
+    fields: beforeProofId
     unique: true
   siteproof_proof_item_status_idx:
     fields: checklistItemId, status

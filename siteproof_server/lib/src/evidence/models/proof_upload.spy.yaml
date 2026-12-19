@@ -10,6 +10,8 @@ fields:
   expectedBytes: int
   createdAt: DateTime
   expiresAt: DateTime
+  stage: ProofStage?
+  beforeProofId: int?, relation(parent=siteproof_proof)
 indexes:
   siteproof_upload_storage_path_uidx:
     fields: storagePath

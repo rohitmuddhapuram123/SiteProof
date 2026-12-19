@@ -21,6 +21,7 @@ import 'evidence/dto/prepare_upload_request.dart' as _i1lojf0a;
 import 'evidence/dto/proof_id_request.dart' as _iwxsl0ma;
 import 'evidence/dto/proof_page.dart' as _iro80mtm;
 import 'evidence/dto/proof_photo_url.dart' as _ii2k9uvw;
+import 'evidence/dto/proof_stage.dart' as _inht21cq;
 import 'evidence/dto/proof_status.dart' as _imewl9l3;
 import 'evidence/dto/proof_view.dart' as _i1opoov6;
 import 'evidence/dto/review_decision.dart' as _i4t6pfqu;
@@ -47,6 +48,7 @@ export 'evidence/dto/prepare_upload_request.dart';
 export 'evidence/dto/proof_id_request.dart';
 export 'evidence/dto/proof_page.dart';
 export 'evidence/dto/proof_photo_url.dart';
+export 'evidence/dto/proof_stage.dart';
 export 'evidence/dto/proof_status.dart';
 export 'evidence/dto/proof_view.dart';
 export 'evidence/dto/review_decision.dart';
@@ -88,6 +90,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_iwxsl0ma.ProofIdRequest>,
           _isc.getType<_iro80mtm.ProofPage>,
           _isc.getType<_ii2k9uvw.ProofPhotoUrl>,
+          _isc.getType<_inht21cq.ProofStage>,
           _isc.getType<_imewl9l3.ProofStatus>,
           _isc.getType<_i1opoov6.ProofView>,
           _isc.getType<_i4t6pfqu.ReviewDecision>,
@@ -114,6 +117,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_iwxsl0ma.ProofIdRequest?>,
           _isc.getType<_iro80mtm.ProofPage?>,
           _isc.getType<_ii2k9uvw.ProofPhotoUrl?>,
+          _isc.getType<_inht21cq.ProofStage?>,
           _isc.getType<_imewl9l3.ProofStatus?>,
           _isc.getType<_i1opoov6.ProofView?>,
           _isc.getType<_i4t6pfqu.ReviewDecision?>,
@@ -150,6 +154,7 @@ class Protocol extends _isc.SerializationManager
           'ProofIdRequest',
           'ProofPage',
           'ProofPhotoUrl',
+          'ProofStage',
           'ProofStatus',
           'ProofView',
           'ReviewDecision',
@@ -212,6 +217,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _ii2k9uvw.ProofPhotoUrl) {
       return _ii2k9uvw.ProofPhotoUrl.fromJson(data) as T;
+    }
+    if (t == _inht21cq.ProofStage) {
+      return _inht21cq.ProofStage.fromJson(data) as T;
     }
     if (t == _imewl9l3.ProofStatus) {
       return _imewl9l3.ProofStatus.fromJson(data) as T;
@@ -298,6 +306,9 @@ class Protocol extends _isc.SerializationManager
     if (t == _isc.getType<_ii2k9uvw.ProofPhotoUrl?>()) {
       return (data != null ? _ii2k9uvw.ProofPhotoUrl.fromJson(data) : null)
           as T;
+    }
+    if (t == _isc.getType<_inht21cq.ProofStage?>()) {
+      return (data != null ? _inht21cq.ProofStage.fromJson(data) : null) as T;
     }
     if (t == _isc.getType<_imewl9l3.ProofStatus?>()) {
       return (data != null ? _imewl9l3.ProofStatus.fromJson(data) : null) as T;
@@ -413,6 +424,7 @@ class Protocol extends _isc.SerializationManager
       _iwxsl0ma.ProofIdRequest => 'ProofIdRequest',
       _iro80mtm.ProofPage => 'ProofPage',
       _ii2k9uvw.ProofPhotoUrl => 'ProofPhotoUrl',
+      _inht21cq.ProofStage => 'ProofStage',
       _imewl9l3.ProofStatus => 'ProofStatus',
       _i1opoov6.ProofView => 'ProofView',
       _i4t6pfqu.ReviewDecision => 'ReviewDecision',
@@ -458,6 +470,8 @@ class Protocol extends _isc.SerializationManager
         return 'ProofPage';
       case _ii2k9uvw.ProofPhotoUrl():
         return 'ProofPhotoUrl';
+      case _inht21cq.ProofStage():
+        return 'ProofStage';
       case _imewl9l3.ProofStatus():
         return 'ProofStatus';
       case _i1opoov6.ProofView():
@@ -536,6 +550,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'ProofPhotoUrl') {
       return deserialize<_ii2k9uvw.ProofPhotoUrl>(data['data']);
+    }
+    if (dataClassName == 'ProofStage') {
+      return deserialize<_inht21cq.ProofStage>(data['data']);
     }
     if (dataClassName == 'ProofStatus') {
       return deserialize<_imewl9l3.ProofStatus>(data['data']);

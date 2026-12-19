@@ -11,6 +11,7 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
+import '../../evidence/dto/proof_stage.dart' as _igbpznb8;
 import '../../evidence/dto/proof_status.dart' as _i4tppuuz;
 
 abstract class ProofView
@@ -31,6 +32,8 @@ abstract class ProofView
     required this.status,
     this.reviewedAt,
     this.reviewNote,
+    this.stage,
+    this.beforeProofId,
   });
 
   factory ProofView({
@@ -49,6 +52,8 @@ abstract class ProofView
     required _i4tppuuz.ProofStatus status,
     DateTime? reviewedAt,
     String? reviewNote,
+    _igbpznb8.ProofStage? stage,
+    int? beforeProofId,
   }) = _ProofViewImpl;
 
   factory ProofView.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -82,6 +87,12 @@ abstract class ProofView
               jsonSerialization['reviewedAt'],
             ),
       reviewNote: jsonSerialization['reviewNote'] as String?,
+      stage: jsonSerialization['stage'] == null
+          ? null
+          : _igbpznb8.ProofStage.fromJson(
+              (jsonSerialization['stage'] as String),
+            ),
+      beforeProofId: jsonSerialization['beforeProofId'] as int?,
     );
   }
 
@@ -115,6 +126,10 @@ abstract class ProofView
 
   String? reviewNote;
 
+  _igbpznb8.ProofStage? stage;
+
+  int? beforeProofId;
+
   /// Returns a shallow copy of this [ProofView]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
@@ -134,6 +149,8 @@ abstract class ProofView
     _i4tppuuz.ProofStatus? status,
     DateTime? reviewedAt = const _isc.$UndefinedDateTime(),
     String? reviewNote,
+    _igbpznb8.ProofStage? stage,
+    int? beforeProofId,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -154,6 +171,8 @@ abstract class ProofView
       'status': status.toJson(),
       if (reviewedAt != null) 'reviewedAt': reviewedAt?.toJson(),
       if (reviewNote != null) 'reviewNote': reviewNote,
+      if (stage != null) 'stage': stage?.toJson(),
+      if (beforeProofId != null) 'beforeProofId': beforeProofId,
     };
   }
 
@@ -176,6 +195,8 @@ abstract class ProofView
       'status': status.toJson(),
       if (reviewedAt != null) 'reviewedAt': reviewedAt?.toJson(),
       if (reviewNote != null) 'reviewNote': reviewNote,
+      if (stage != null) 'stage': stage?.toJson(),
+      if (beforeProofId != null) 'beforeProofId': beforeProofId,
     };
   }
 
@@ -204,6 +225,8 @@ class _ProofViewImpl extends ProofView {
     required _i4tppuuz.ProofStatus status,
     DateTime? reviewedAt,
     String? reviewNote,
+    _igbpznb8.ProofStage? stage,
+    int? beforeProofId,
   }) : super._(
          id: id,
          jobId: jobId,
@@ -220,6 +243,8 @@ class _ProofViewImpl extends ProofView {
          status: status,
          reviewedAt: reviewedAt,
          reviewNote: reviewNote,
+         stage: stage,
+         beforeProofId: beforeProofId,
        );
 
   /// Returns a shallow copy of this [ProofView]
@@ -242,6 +267,8 @@ class _ProofViewImpl extends ProofView {
     _i4tppuuz.ProofStatus? status,
     DateTime? reviewedAt = const _isc.$UndefinedDateTime(),
     Object? reviewNote = _Undefined,
+    Object? stage = _Undefined,
+    Object? beforeProofId = _Undefined,
   }) {
     return ProofView(
       id: id ?? this.id,
@@ -261,6 +288,8 @@ class _ProofViewImpl extends ProofView {
           ? this.reviewedAt
           : reviewedAt,
       reviewNote: reviewNote is String? ? reviewNote : this.reviewNote,
+      stage: stage is _igbpznb8.ProofStage? ? stage : this.stage,
+      beforeProofId: beforeProofId is int? ? beforeProofId : this.beforeProofId,
     );
   }
 }

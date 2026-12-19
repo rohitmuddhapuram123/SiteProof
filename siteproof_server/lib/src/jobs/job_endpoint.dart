@@ -387,6 +387,7 @@ final class JobEndpoint extends Endpoint {
       FROM siteproof_checklist_item AS i
       LEFT JOIN siteproof_proof AS p
         ON p."checklistItemId" = i.id
+        AND p.stage IS DISTINCT FROM 'before'
         AND (p.status = 'approved' OR (@include_pending AND p.status = 'pending'))
       WHERE i."jobId" = ANY(@job_ids::bigint[])
       GROUP BY i.id

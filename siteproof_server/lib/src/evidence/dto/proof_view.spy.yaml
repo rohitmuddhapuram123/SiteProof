@@ -15,3 +15,5 @@ fields:
   status: ProofStatus
   reviewedAt: DateTime?
   reviewNote: String?
+  stage: ProofStage?
+  beforeProofId: int?
