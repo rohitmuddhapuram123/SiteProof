@@ -4,10 +4,13 @@ import 'package:siteproof_client/siteproof_client.dart' as api;
 
 import 'contractor_repository.dart';
 
-class ServerpodContractorRepository implements ContractorRepository {
-  ServerpodContractorRepository(this._job);
+class ServerpodContractorRepository
+    implements ContractorRepository, LiveContractorEvidenceRepository {
+  ServerpodContractorRepository(this._job, {api.EndpointEvidence? evidence})
+    : _evidence = evidence ?? (_job.caller as api.Client).evidence;
 
   final api.EndpointJob _job;
+  final api.EndpointEvidence _evidence;
   final _pendingCreates = <String, api.UuidValue>{};
 
   @override
@@ -98,8 +101,124 @@ class ServerpodContractorRepository implements ContractorRepository {
     required String evidenceId,
     required EvidenceReview decision,
     String? note,
-  }) async => throw const ContractorFailure(
-    'Evidence review is coming in the next backend phase.',
+  }) async {
+    await decideEvidence(
+      evidenceId: evidenceId,
+      decision: decision,
+      note: note,
+    );
+    return getJob(jobId);
+  }
+
+  @override
+  Future<ContractorEvidencePage> listEvidence(
+    String jobId, {
+    EvidenceReview? status,
+    String? beforeId,
+  }) => _call(() async {
+    final page = await _evidence.getJobProofs(
+      api.GetJobProofsRequest(
+        jobId: int.parse(jobId),
+        status: switch (status) {
+          EvidenceReview.pending => api.ProofStatus.pending,
+          EvidenceReview.approved => api.ProofStatus.approved,
+          EvidenceReview.rejected => api.ProofStatus.rejected,
+          null => null,
+        },
+        page: api.PageRequest(
+          limit: 20,
+          beforeId: beforeId == null ? null : int.parse(beforeId),
+        ),
+      ),
+    );
+    return (
+      items: List<ContractorEvidence>.unmodifiable(page.items.map(_proof)),
+      nextBeforeId: page.nextBeforeId?.toString(),
+    );
+  });
+
+  @override
+  Future<ContractorEvidence> getEvidence(String jobId, String evidenceId) =>
+      _call(() async {
+        final id = int.parse(evidenceId);
+        // The exclusive descending cursor can look up this proof without
+        // scanning all pages or adding a separate server endpoint.
+        final page = await _evidence.getJobProofs(
+          api.GetJobProofsRequest(
+            jobId: int.parse(jobId),
+            page: api.PageRequest(beforeId: id + 1, limit: 1),
+          ),
+        );
+        final proof = page.items.firstOrNull;
+        if (proof == null || proof.id != id) {
+          throw const ContractorFailure(
+            'This submission is no longer available.',
+            kind: ContractorFailureKind.accessDenied,
+          );
+        }
+        return _proof(proof);
+      });
+
+  @override
+  Future<ContractorPhotoAccess> getEvidencePhoto(String evidenceId) =>
+      _call(() async {
+        final photo = await _evidence.getProofPhotoUrl(
+          api.ProofIdRequest(proofId: int.parse(evidenceId)),
+        );
+        return (url: photo.url, expiresAt: photo.expiresAt);
+      });
+
+  @override
+  Future<ContractorEvidence> decideEvidence({
+    required String evidenceId,
+    required EvidenceReview decision,
+    String? note,
+  }) => _call(() async {
+    final reason = note?.trim() ?? '';
+    if (decision == EvidenceReview.rejected && reason.isEmpty) {
+      throw const ContractorFailure('Enter a reason for rejection.');
+    }
+    if (reason.runes.length > 500) {
+      throw const ContractorFailure('Use at most 500 characters.');
+    }
+    return _proof(
+      await _evidence.reviewProof(
+        api.ReviewProofRequest(
+          proofId: int.parse(evidenceId),
+          decision: switch (decision) {
+            EvidenceReview.approved => api.ReviewDecision.approve,
+            EvidenceReview.rejected => api.ReviewDecision.reject,
+            EvidenceReview.pending => throw const ContractorFailure(
+              'Choose approve or reject.',
+            ),
+          },
+          note: reason.isEmpty ? null : reason,
+        ),
+      ),
+    );
+  });
+
+  static ContractorEvidence _proof(api.ProofView proof) => ContractorEvidence(
+    id: proof.id.toString(),
+    itemId: proof.checklistItemId.toString(),
+    workerName: proof.workerDisplayName,
+    submittedAt: proof.receivedAt,
+    distanceMetres: proof.distanceMeters,
+    // The server only records proofs that pass location validation.
+    gpsCheck: GpsCheck.withinRadius,
+    reportedLocation: (
+      latitude: proof.latitude,
+      longitude: proof.longitude,
+      accuracy: proof.accuracyMeters,
+      recordedAt: proof.locationReadAt,
+    ),
+    review: switch (proof.status) {
+      api.ProofStatus.pending => EvidenceReview.pending,
+      api.ProofStatus.approved => EvidenceReview.approved,
+      api.ProofStatus.rejected => EvidenceReview.rejected,
+    },
+    reviewedAt: proof.reviewedAt,
+    reviewNote: proof.reviewNote,
   );
 
   static ContractorJobSummary _summary(
@@ -159,11 +278,17 @@ class ServerpodContractorRepository implements ContractorRepository {
     try {
       return await request();
     } on api.SiteProofException catch (error) {
-      throw ContractorFailure(switch (error.code) {
-        api.SiteProofErrorCode.notFoundOrForbidden =>
+      throw switch (error.code) {
+        api.SiteProofErrorCode.notFoundOrForbidden => const ContractorFailure(
           'This job is unavailable to your account.',
-        _ => error.message,
-      });
+          kind: ContractorFailureKind.accessDenied,
+        ),
+        api.SiteProofErrorCode.proofAlreadyReviewed => const ContractorFailure(
+          'This submission has already been reviewed.',
+          kind: ContractorFailureKind.alreadyReviewed,
+        ),
+        _ => ContractorFailure(error.message),
+      };
     } on api.ServerpodClientUnauthorized {
       throw const ContractorFailure('Your session expired. Sign in again.');
     } on api.ServerpodClientException {

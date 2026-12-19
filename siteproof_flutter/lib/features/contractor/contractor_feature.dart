@@ -156,7 +156,7 @@ class _DashboardState extends ConsumerState<_Dashboard> {
         else
           const Panel(
             child: MutedText(
-              'Live jobs · Evidence uploads and reviews are coming in the next backend phase.',
+              'Live jobs · Open a job to view and review worker submissions.',
             ),
           ),
         const SizedBox(height: 20),

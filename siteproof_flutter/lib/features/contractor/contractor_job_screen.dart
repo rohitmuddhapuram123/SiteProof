@@ -173,32 +173,22 @@ class ContractorJobScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 16),
-        if (isDemo)
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton.icon(
-              onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(
-                  builder: (_) => ContractorEvidenceGallery(jobId: job.id),
-                ),
+        if (!isDemo) ...[
+          Panel(child: MutedText('${job.pendingCount} pending reviews')),
+          const SizedBox(height: 12),
+        ],
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton.icon(
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => ContractorEvidenceGallery(jobId: job.id),
               ),
-              icon: const Icon(Icons.photo_library_outlined),
-              label: const Text('View evidence'),
             ),
-          )
-        else
-          Panel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Heading('Evidence'),
-                MutedText('${job.pendingCount} pending reviews'),
-                const MutedText(
-                  'Evidence upload and review are coming in the next backend phase.',
-                ),
-              ],
-            ),
+            icon: const Icon(Icons.photo_library_outlined),
+            label: const Text('View evidence'),
           ),
+        ),
       ],
     );
   }

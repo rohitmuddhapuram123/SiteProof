@@ -17,6 +17,24 @@ import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart'
 import 'package:serverpod_auth_idp_client/serverpod_auth_idp_client.dart'
     as _iaic;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
+import 'package:siteproof_client/src/protocol/evidence/dto/get_job_proofs_request.dart'
+    as _i1fvs671;
+import 'package:siteproof_client/src/protocol/evidence/dto/prepare_upload_request.dart'
+    as _i8mmg1fe;
+import 'package:siteproof_client/src/protocol/evidence/dto/proof_id_request.dart'
+    as _idcnqibg;
+import 'package:siteproof_client/src/protocol/evidence/dto/proof_page.dart'
+    as _ibgno5ke;
+import 'package:siteproof_client/src/protocol/evidence/dto/proof_photo_url.dart'
+    as _iuwpdf6s;
+import 'package:siteproof_client/src/protocol/evidence/dto/proof_view.dart'
+    as _ixj4mx48;
+import 'package:siteproof_client/src/protocol/evidence/dto/review_proof_request.dart'
+    as _issvdng1;
+import 'package:siteproof_client/src/protocol/evidence/dto/submit_proof_request.dart'
+    as _ibmw2owu;
+import 'package:siteproof_client/src/protocol/evidence/dto/upload_ticket.dart'
+    as _ihzwwyq1;
 import 'package:siteproof_client/src/protocol/greetings/greeting.dart'
     as _ilapdqh6;
 import 'package:siteproof_client/src/protocol/jobs/dto/checklist_view.dart'
@@ -366,6 +384,54 @@ class EndpointJwtRefresh extends _iacc.EndpointRefreshJwtTokens {
       );
 }
 
+/// {@category Endpoint}
+class EndpointEvidence extends _isc.EndpointRef {
+  EndpointEvidence(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'evidence';
+
+  _ida.Future<_ihzwwyq1.UploadTicket> prepareUpload(
+    _i8mmg1fe.PrepareUploadRequest request,
+  ) => caller.callServerEndpoint<_ihzwwyq1.UploadTicket>(
+    'evidence',
+    'prepareUpload',
+    {'request': request},
+  );
+
+  _ida.Future<_ixj4mx48.ProofView> submitProof(
+    _ibmw2owu.SubmitProofRequest request,
+  ) => caller.callServerEndpoint<_ixj4mx48.ProofView>(
+    'evidence',
+    'submitProof',
+    {'request': request},
+  );
+
+  _ida.Future<_ibgno5ke.ProofPage> getJobProofs(
+    _i1fvs671.GetJobProofsRequest request,
+  ) => caller.callServerEndpoint<_ibgno5ke.ProofPage>(
+    'evidence',
+    'getJobProofs',
+    {'request': request},
+  );
+
+  _ida.Future<_iuwpdf6s.ProofPhotoUrl> getProofPhotoUrl(
+    _idcnqibg.ProofIdRequest request,
+  ) => caller.callServerEndpoint<_iuwpdf6s.ProofPhotoUrl>(
+    'evidence',
+    'getProofPhotoUrl',
+    {'request': request},
+  );
+
+  _ida.Future<_ixj4mx48.ProofView> reviewProof(
+    _issvdng1.ReviewProofRequest request,
+  ) => caller.callServerEndpoint<_ixj4mx48.ProofView>(
+    'evidence',
+    'reviewProof',
+    {'request': request},
+  );
+}
+
 /// This is an example endpoint that returns a greeting message through
 /// its [hello] method.
 /// {@category Endpoint}
@@ -473,6 +539,8 @@ class Client extends _isc.ServerpodClientShared {
 
   late final EndpointJwtRefresh jwtRefresh = EndpointJwtRefresh(this);
 
+  late final EndpointEvidence evidence = EndpointEvidence(this);
+
   late final EndpointGreeting greeting = EndpointGreeting(this);
 
   late final EndpointJob job = EndpointJob(this);
@@ -483,6 +551,7 @@ class Client extends _isc.ServerpodClientShared {
   Map<String, _isc.EndpointRef> get endpointRefLookup => {
     'emailIdp': emailIdp,
     'jwtRefresh': jwtRefresh,
+    'evidence': evidence,
     'greeting': greeting,
     'job': job,
   };

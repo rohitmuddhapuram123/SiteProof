@@ -15,6 +15,16 @@ import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
     as _iacs;
 import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
     as _iais;
+import 'package:siteproof_server/src/generated/evidence/dto/get_job_proofs_request.dart'
+    as _iwc2qkb2;
+import 'package:siteproof_server/src/generated/evidence/dto/prepare_upload_request.dart'
+    as _i56adyzg;
+import 'package:siteproof_server/src/generated/evidence/dto/proof_id_request.dart'
+    as _icdh0nvm;
+import 'package:siteproof_server/src/generated/evidence/dto/review_proof_request.dart'
+    as _iy795665;
+import 'package:siteproof_server/src/generated/evidence/dto/submit_proof_request.dart'
+    as _i4w2zhd7;
 import 'package:siteproof_server/src/generated/jobs/dto/create_job_request.dart'
     as _i94xpeeo;
 import 'package:siteproof_server/src/generated/jobs/dto/get_my_jobs_request.dart'
@@ -25,6 +35,7 @@ import 'package:siteproof_server/src/generated/jobs/dto/join_job_request.dart'
     as _i5v1sbho;
 import '../auth/email_idp_endpoint.dart' as _iuc1hd5t;
 import '../auth/jwt_refresh_endpoint.dart' as _inwq3ztq;
+import '../evidence/evidence_endpoint.dart' as _ifj15f93;
 import '../greetings/greeting_endpoint.dart' as _il624ik7;
 import '../jobs/job_endpoint.dart' as _ienfm6m4;
 
@@ -51,6 +62,12 @@ class Endpoints extends _is.EndpointDispatch {
         ..initialize(
           server,
           'jwtRefresh',
+          null,
+        ),
+      'evidence': _ifj15f93.EvidenceEndpoint()
+        ..initialize(
+          server,
+          'evidence',
           null,
         ),
       'greeting': _il624ik7.GreetingEndpoint()
@@ -357,6 +374,107 @@ class Endpoints extends _is.EndpointDispatch {
                         session,
                         refreshToken: params['refreshToken'],
                       ),
+        ),
+      },
+    );
+    connectors['evidence'] = _is.EndpointConnector(
+      name: 'evidence',
+      endpoint: endpoints['evidence']!,
+      methodConnectors: {
+        'prepareUpload': _is.MethodConnector(
+          name: 'prepareUpload',
+          params: {
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<_i56adyzg.PrepareUploadRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['evidence'] as _ifj15f93.EvidenceEndpoint)
+                  .prepareUpload(
+                    session,
+                    params['request'],
+                  ),
+        ),
+        'submitProof': _is.MethodConnector(
+          name: 'submitProof',
+          params: {
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<_i4w2zhd7.SubmitProofRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['evidence'] as _ifj15f93.EvidenceEndpoint)
+                  .submitProof(
+                    session,
+                    params['request'],
+                  ),
+        ),
+        'getJobProofs': _is.MethodConnector(
+          name: 'getJobProofs',
+          params: {
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<_iwc2qkb2.GetJobProofsRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['evidence'] as _ifj15f93.EvidenceEndpoint)
+                  .getJobProofs(
+                    session,
+                    params['request'],
+                  ),
+        ),
+        'getProofPhotoUrl': _is.MethodConnector(
+          name: 'getProofPhotoUrl',
+          params: {
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<_icdh0nvm.ProofIdRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['evidence'] as _ifj15f93.EvidenceEndpoint)
+                  .getProofPhotoUrl(
+                    session,
+                    params['request'],
+                  ),
+        ),
+        'reviewProof': _is.MethodConnector(
+          name: 'reviewProof',
+          params: {
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<_iy795665.ReviewProofRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['evidence'] as _ifj15f93.EvidenceEndpoint)
+                  .reviewProof(
+                    session,
+                    params['request'],
+                  ),
         ),
       },
     );

@@ -19,6 +19,24 @@ import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
 import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
     as _iais;
 import 'package:serverpod_test/serverpod_test.dart' as _ist;
+import 'package:siteproof_server/src/generated/evidence/dto/get_job_proofs_request.dart'
+    as _iwc2qkb2;
+import 'package:siteproof_server/src/generated/evidence/dto/prepare_upload_request.dart'
+    as _i56adyzg;
+import 'package:siteproof_server/src/generated/evidence/dto/proof_id_request.dart'
+    as _icdh0nvm;
+import 'package:siteproof_server/src/generated/evidence/dto/proof_page.dart'
+    as _i7e1lv4f;
+import 'package:siteproof_server/src/generated/evidence/dto/proof_photo_url.dart'
+    as _ify0z2qj;
+import 'package:siteproof_server/src/generated/evidence/dto/proof_view.dart'
+    as _iqcjg9cx;
+import 'package:siteproof_server/src/generated/evidence/dto/review_proof_request.dart'
+    as _iy795665;
+import 'package:siteproof_server/src/generated/evidence/dto/submit_proof_request.dart'
+    as _i4w2zhd7;
+import 'package:siteproof_server/src/generated/evidence/dto/upload_ticket.dart'
+    as _i2yfyrxs;
 import 'package:siteproof_server/src/generated/greetings/greeting.dart'
     as _iaa8cskr;
 import 'package:siteproof_server/src/generated/jobs/dto/checklist_view.dart'
@@ -172,6 +190,8 @@ class TestEndpoints {
 
   late final _JwtRefreshEndpoint jwtRefresh;
 
+  late final _EvidenceEndpoint evidence;
+
   late final _GreetingEndpoint greeting;
 
   late final _JobEndpoint job;
@@ -189,6 +209,10 @@ class _InternalTestEndpoints extends TestEndpoints
       serializationManager,
     );
     jwtRefresh = _JwtRefreshEndpoint(
+      endpoints,
+      serializationManager,
+    );
+    evidence = _EvidenceEndpoint(
       endpoints,
       serializationManager,
     );
@@ -645,6 +669,172 @@ class _JwtRefreshEndpoint {
                   _localCallContext.arguments,
                 )
                 as _ida.Future<_iacs.AuthSuccess>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+}
+
+class _EvidenceEndpoint {
+  _EvidenceEndpoint(
+    this._endpointDispatch,
+    this._serializationManager,
+  );
+
+  final _is.EndpointDispatch _endpointDispatch;
+
+  final _is.SerializationManager _serializationManager;
+
+  _ida.Future<_i2yfyrxs.UploadTicket> prepareUpload(
+    _ist.TestSessionBuilder sessionBuilder,
+    _i56adyzg.PrepareUploadRequest request,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'evidence',
+            method: 'prepareUpload',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'evidence',
+          methodName: 'prepareUpload',
+          parameters: _ist.testObjectToJson({'request': request}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i2yfyrxs.UploadTicket>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_iqcjg9cx.ProofView> submitProof(
+    _ist.TestSessionBuilder sessionBuilder,
+    _i4w2zhd7.SubmitProofRequest request,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'evidence',
+            method: 'submitProof',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'evidence',
+          methodName: 'submitProof',
+          parameters: _ist.testObjectToJson({'request': request}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_iqcjg9cx.ProofView>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_i7e1lv4f.ProofPage> getJobProofs(
+    _ist.TestSessionBuilder sessionBuilder,
+    _iwc2qkb2.GetJobProofsRequest request,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'evidence',
+            method: 'getJobProofs',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'evidence',
+          methodName: 'getJobProofs',
+          parameters: _ist.testObjectToJson({'request': request}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i7e1lv4f.ProofPage>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_ify0z2qj.ProofPhotoUrl> getProofPhotoUrl(
+    _ist.TestSessionBuilder sessionBuilder,
+    _icdh0nvm.ProofIdRequest request,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'evidence',
+            method: 'getProofPhotoUrl',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'evidence',
+          methodName: 'getProofPhotoUrl',
+          parameters: _ist.testObjectToJson({'request': request}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_ify0z2qj.ProofPhotoUrl>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_iqcjg9cx.ProofView> reviewProof(
+    _ist.TestSessionBuilder sessionBuilder,
+    _iy795665.ReviewProofRequest request,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'evidence',
+            method: 'reviewProof',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'evidence',
+          methodName: 'reviewProof',
+          parameters: _ist.testObjectToJson({'request': request}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_iqcjg9cx.ProofView>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

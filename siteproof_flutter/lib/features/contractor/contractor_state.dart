@@ -55,6 +55,16 @@ class ContractorJobs extends AsyncNotifier<ContractorJobsPage> {
     return job;
   }
 
+  void updateJob(ContractorJob job) {
+    final page = state.value;
+    if (page == null) return;
+    state = AsyncData(
+      ContractorJobsPage([
+        for (final current in page.items) current.id == job.id ? job : current,
+      ], nextBeforeId: page.nextBeforeId),
+    );
+  }
+
   Future<void> review({
     required String jobId,
     required String evidenceId,
@@ -67,14 +77,7 @@ class ContractorJobs extends AsyncNotifier<ContractorJobsPage> {
       decision: decision,
       note: note,
     );
-    if (ref.mounted && state.value != null) {
-      final page = state.requireValue;
-      state = AsyncData(
-        ContractorJobsPage([
-          for (final current in page.items) current.id == jobId ? job : current,
-        ], nextBeforeId: page.nextBeforeId),
-      );
-    }
+    if (ref.mounted) updateJob(job);
   }
 }
 
@@ -95,3 +98,53 @@ final liveContractorJobProvider = FutureProvider.autoDispose
       dependencies: [contractorRepositoryProvider],
       retry: (_, _) => null,
     );
+
+final liveEvidenceRepositoryProvider =
+    Provider<LiveContractorEvidenceRepository>(
+      (ref) =>
+          ref.watch(contractorRepositoryProvider)
+              as LiveContractorEvidenceRepository,
+      dependencies: [contractorRepositoryProvider],
+    );
+
+typedef EvidenceQuery = ({String jobId, EvidenceReview? status});
+
+final liveContractorProofsProvider = AsyncNotifierProvider.autoDispose
+    .family<LiveContractorProofs, ContractorEvidencePage, EvidenceQuery>(
+      LiveContractorProofs.new,
+      dependencies: [liveEvidenceRepositoryProvider],
+      retry: (_, _) => null,
+    );
+
+class LiveContractorProofs extends AsyncNotifier<ContractorEvidencePage> {
+  LiveContractorProofs(this.query);
+
+  final EvidenceQuery query;
+
+  @override
+  Future<ContractorEvidencePage> build() => ref
+      .watch(liveEvidenceRepositoryProvider)
+      .listEvidence(query.jobId, status: query.status);
+
+  Future<void> loadMore() async {
+    final current = state.requireValue;
+    final cursor = current.nextBeforeId;
+    if (cursor == null) return;
+    final page = await ref
+        .read(liveEvidenceRepositoryProvider)
+        .listEvidence(
+          query.jobId,
+          status: query.status,
+          beforeId: cursor,
+        );
+    if (!ref.mounted || state.value != current) return;
+    final ids = {for (final item in current.items) item.id};
+    state = AsyncData((
+      items: [
+        ...current.items,
+        ...page.items.where((item) => !ids.contains(item.id)),
+      ],
+      nextBeforeId: page.nextBeforeId,
+    ));
+  }
+}

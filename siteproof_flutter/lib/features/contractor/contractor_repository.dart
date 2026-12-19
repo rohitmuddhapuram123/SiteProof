@@ -133,6 +133,7 @@ class ContractorEvidence {
     required this.gpsCheck,
     this.distanceMetres,
     this.reportedLocation,
+    this.reviewedAt,
     this.localPhoto,
     this.review = EvidenceReview.pending,
     this.reviewNote,
@@ -146,6 +147,7 @@ class ContractorEvidence {
   final double? distanceMetres;
   final GpsCheck gpsCheck;
   final ReportedLocation? reportedLocation;
+  final DateTime? reviewedAt;
   final Uint8List? localPhoto;
   final EvidenceReview review;
   final String? reviewNote;
@@ -160,6 +162,7 @@ class ContractorEvidence {
         distanceMetres: distanceMetres,
         gpsCheck: gpsCheck,
         reportedLocation: reportedLocation,
+        reviewedAt: reviewedAt,
         localPhoto: localPhoto,
         review: decision,
         reviewNote: note,
@@ -167,9 +170,37 @@ class ContractorEvidence {
       );
 }
 
+enum ContractorFailureKind { accessDenied, alreadyReviewed }
+
 class ContractorFailure implements Exception {
-  const ContractorFailure(this.message);
+  const ContractorFailure(this.message, {this.kind});
   final String message;
+  final ContractorFailureKind? kind;
+}
+
+typedef ContractorEvidencePage = ({
+  List<ContractorEvidence> items,
+  String? nextBeforeId,
+});
+
+typedef ContractorPhotoAccess = ({Uri url, DateTime expiresAt});
+
+abstract interface class LiveContractorEvidenceRepository {
+  Future<ContractorEvidencePage> listEvidence(
+    String jobId, {
+    EvidenceReview? status,
+    String? beforeId,
+  });
+
+  Future<ContractorEvidence> getEvidence(String jobId, String evidenceId);
+
+  Future<ContractorPhotoAccess> getEvidencePhoto(String evidenceId);
+
+  Future<ContractorEvidence> decideEvidence({
+    required String evidenceId,
+    required EvidenceReview decision,
+    String? note,
+  });
 }
 
 abstract interface class ContractorRepository {
