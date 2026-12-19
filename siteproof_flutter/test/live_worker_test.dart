@@ -6,6 +6,7 @@ import 'package:image/image.dart' as image;
 import 'package:siteproof/screens/welcome_screen.dart';
 import 'package:siteproof/worker/worker_models.dart';
 import 'package:siteproof/worker/worker_screen.dart';
+import 'package:siteproof/worker/worker_proof_history.dart';
 import 'package:siteproof/worker/worker_services.dart';
 import 'package:siteproof_client/siteproof_client.dart' as api;
 
@@ -78,6 +79,106 @@ void main() {
       expect(tester.widget<FilledButton>(upload).onPressed, isNull);
     },
   );
+
+  testWidgets(
+    'refreshes approved checklist progress and updates the job list',
+    (tester) async {
+      final worker = _Worker();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [liveWorkerRepositoryProvider.overrideWithValue(worker)],
+          child: const MaterialApp(home: Scaffold(body: WorkerScreen())),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Server gate job'));
+      await tester.pumpAndSettle();
+      expect(find.text('0 of 1 items approved'), findsOneWidget);
+      worker.approved = true;
+      await tester.tap(find.byTooltip('Refresh checklist'));
+      await tester.pumpAndSettle();
+      expect(find.text('Approved'), findsOneWidget);
+      expect(find.text('1 of 1 items approved'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('1 of 1 items approved'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'opens paginated Worker evidence and retries authorized photo lookup',
+    (tester) async {
+      final endpoint = _EvidenceEndpoint();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            liveEvidenceRepositoryProvider.overrideWithValue(
+              ServerpodWorkerEvidenceRepository(endpoint),
+            ),
+          ],
+          child: const MaterialApp(home: WorkerProofHistory(job: _Worker.job)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(endpoint.pages, [null, 12]);
+      expect(find.textContaining('Rejected'), findsOneWidget);
+      expect(find.textContaining('Retake the gate photo'), findsOneWidget);
+      expect(find.textContaining('Pending review'), findsOneWidget);
+      await tester.tap(find.textContaining('Evidence #12'));
+      await tester.pumpAndSettle();
+      expect(find.text('Photo access expired.'), findsOneWidget);
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(endpoint.photoIds, [12, 12]);
+    },
+  );
+}
+
+class _EvidenceEndpoint implements api.EndpointEvidence {
+  final pages = <int?>[];
+  final photoIds = <int>[];
+  final timestamp = DateTime.utc(2026, 1, 1);
+
+  @override
+  Future<api.ProofPage> getJobProofs(api.GetJobProofsRequest request) async {
+    expect(request.jobId, 1);
+    final before = request.page?.beforeId;
+    pages.add(before);
+    final first = before == null;
+    return api.ProofPage(
+      items: [
+        api.ProofView(
+          id: first ? 12 : 11,
+          jobId: 1,
+          checklistItemId: 2,
+          workerUserId: const api.Uuid().v4obj(),
+          workerDisplayName: 'Worker',
+          latitude: 0,
+          longitude: 0,
+          accuracyMeters: 10,
+          capturedAt: timestamp,
+          locationReadAt: timestamp,
+          receivedAt: timestamp,
+          distanceMeters: 5,
+          status: first ? api.ProofStatus.rejected : api.ProofStatus.pending,
+          reviewNote: first ? 'Retake the gate photo.' : null,
+        ),
+      ],
+      nextBeforeId: first ? 12 : null,
+    );
+  }
+
+  @override
+  Future<api.ProofPhotoUrl> getProofPhotoUrl(api.ProofIdRequest request) async {
+    photoIds.add(request.proofId);
+    throw api.SiteProofException(
+      code: api.SiteProofErrorCode.notFoundOrForbidden,
+      message: 'Photo access expired.',
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _Endpoint implements api.EndpointJob {
@@ -97,6 +198,7 @@ class _Endpoint implements api.EndpointJob {
 }
 
 class _Worker implements LiveWorkerRepository {
+  bool approved = false;
   static const job = WorkerJob(
     id: '1',
     title: 'Server gate job',
@@ -110,7 +212,17 @@ class _Worker implements LiveWorkerRepository {
   Future<List<WorkerJob>> listJoined() async => [job];
 
   @override
-  Future<WorkerJob> getJob(String id) async => job;
+  Future<WorkerJob> getJob(String id) async => approved
+      ? const WorkerJob(
+          id: '1',
+          title: 'Server gate job',
+          site: 'Gate',
+          radiusMeters: 100,
+          items: [ChecklistItem('2', 'Photograph the gate', isComplete: true)],
+          approvedCount: 1,
+          itemCount: 1,
+        )
+      : job;
 
   @override
   Future<WorkerJob> join(String code) async => job;

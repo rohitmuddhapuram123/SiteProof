@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'capture_screen.dart';
 import 'worker_models.dart';
+import 'worker_proof_history.dart';
 import 'worker_services.dart';
 
 final evidenceCaptureProvider =
@@ -125,12 +126,16 @@ class _WorkerScreenState extends ConsumerState<WorkerScreen> {
   }
 
   Future<void> _openJob(WorkerJob job) async {
+    if (!widget.demo) _jobs[job.id] = job;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => _ChecklistScreen(
           job: job,
           demo: widget.demo,
           submitted: _submitted.putIfAbsent(job.id, () => <String>{}),
+          onRefresh: (updated) {
+            if (mounted) _jobs[updated.id] = updated;
+          },
         ),
       ),
     );
@@ -217,27 +222,57 @@ class _WorkerScreenState extends ConsumerState<WorkerScreen> {
   }
 }
 
-class _ChecklistScreen extends StatefulWidget {
+class _ChecklistScreen extends ConsumerStatefulWidget {
   const _ChecklistScreen({
     required this.job,
     required this.submitted,
     required this.demo,
+    required this.onRefresh,
   });
 
   final WorkerJob job;
   final Set<String> submitted;
+  final ValueChanged<WorkerJob> onRefresh;
   final bool demo;
 
   @override
-  State<_ChecklistScreen> createState() => _ChecklistScreenState();
+  ConsumerState<_ChecklistScreen> createState() => _ChecklistScreenState();
 }
 
-class _ChecklistScreenState extends State<_ChecklistScreen> {
+class _ChecklistScreenState extends ConsumerState<_ChecklistScreen> {
+  late var _job = widget.job;
+  bool _refreshing = false;
+  String? _refreshError;
+
+  Future<void> _refresh() async {
+    if (_refreshing) return;
+    setState(() {
+      _refreshing = true;
+      _refreshError = null;
+    });
+    try {
+      final job = await ref.read(liveWorkerRepositoryProvider).getJob(_job.id);
+      if (!mounted) return;
+      setState(() => _job = job);
+      widget.onRefresh(job);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _refreshError = error is WorkerFailure
+              ? error.message
+              : 'Could not refresh the checklist. Try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
   Future<void> _openItem(ChecklistItem item) async {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) =>
-            _EvidenceScreen(job: widget.job, item: item, demo: widget.demo),
+            _EvidenceScreen(job: _job, item: item, demo: widget.demo),
       ),
     );
     if (mounted && saved == true) {
@@ -247,17 +282,43 @@ class _ChecklistScreenState extends State<_ChecklistScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final job = widget.job;
+    final job = _job;
     final theme = Theme.of(context);
     final completed = widget.demo ? widget.submitted.length : job.approvedCount;
     return Scaffold(
-      appBar: AppBar(title: const Text('Site checklist')),
+      appBar: AppBar(
+        title: const Text('Site checklist'),
+        actions: [
+          if (!widget.demo)
+            IconButton(
+              tooltip: 'Refresh checklist',
+              onPressed: _refreshing ? null : _refresh,
+              icon: const Icon(Icons.refresh),
+            ),
+        ],
+      ),
       body: _WorkerContent(
         children: [
           Text(job.title, style: theme.textTheme.headlineMedium),
           const SizedBox(height: 4),
           Text(job.site),
           if (widget.demo) const Text('Demo checklist'),
+          if (!widget.demo)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => WorkerProofHistory(job: job),
+                  ),
+                ),
+                icon: const Icon(Icons.history),
+                label: const Text('Evidence history'),
+              ),
+            ),
+          if (_refreshing) const LinearProgressIndicator(),
+          if (_refreshError case final message?)
+            Text(message, style: TextStyle(color: theme.colorScheme.error)),
           const SizedBox(height: 20),
           LinearProgressIndicator(
             value: job.items.isEmpty ? 0 : completed / job.items.length,
@@ -274,7 +335,9 @@ class _ChecklistScreenState extends State<_ChecklistScreen> {
             Card(
               child: ListTile(
                 leading: Icon(
-                  widget.submitted.contains(item.id)
+                  (widget.demo
+                          ? widget.submitted.contains(item.id)
+                          : item.isComplete)
                       ? Icons.check_circle_outline
                       : Icons.radio_button_unchecked,
                 ),

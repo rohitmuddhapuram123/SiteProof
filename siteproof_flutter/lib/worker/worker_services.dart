@@ -231,6 +231,38 @@ class ServerpodWorkerEvidenceRepository {
 
   final api.EndpointEvidence _evidence;
 
+  Future<List<api.ProofView>> listProofs(String jobId) => _read(() async {
+    final proofs = <api.ProofView>[];
+    int? cursor;
+    do {
+      final page = await _evidence.getJobProofs(
+        api.GetJobProofsRequest(
+          jobId: int.parse(jobId),
+          page: api.PageRequest(beforeId: cursor),
+        ),
+      );
+      proofs.addAll(page.items);
+      cursor = page.nextBeforeId;
+    } while (cursor != null);
+    return proofs;
+  });
+
+  Future<api.ProofPhotoUrl> getPhoto(int proofId) => _read(
+    () => _evidence.getProofPhotoUrl(api.ProofIdRequest(proofId: proofId)),
+  );
+
+  static Future<T> _read<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on api.SiteProofException catch (error) {
+      throw WorkerFailure(error.message);
+    } on api.ServerpodClientUnauthorized {
+      throw const WorkerFailure('Your session expired. Sign in again.');
+    } on api.ServerpodClientException {
+      throw const WorkerFailure('The server could not be reached. Retry.');
+    }
+  }
+
   Future<api.ProofView> submit(
     WorkerUploadAttempt attempt,
     ChecklistItem item,
