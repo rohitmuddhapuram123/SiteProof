@@ -1,0 +1,3 @@
+class: JoinJobRequest
+fields:
+  code: String

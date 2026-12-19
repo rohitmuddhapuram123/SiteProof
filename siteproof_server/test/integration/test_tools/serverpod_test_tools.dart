@@ -21,6 +21,20 @@ import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
 import 'package:serverpod_test/serverpod_test.dart' as _ist;
 import 'package:siteproof_server/src/generated/greetings/greeting.dart'
     as _iaa8cskr;
+import 'package:siteproof_server/src/generated/jobs/dto/checklist_view.dart'
+    as _i00oj7vr;
+import 'package:siteproof_server/src/generated/jobs/dto/create_job_request.dart'
+    as _i94xpeeo;
+import 'package:siteproof_server/src/generated/jobs/dto/get_my_jobs_request.dart'
+    as _izh2fd0p;
+import 'package:siteproof_server/src/generated/jobs/dto/job_details.dart'
+    as _irin9jc8;
+import 'package:siteproof_server/src/generated/jobs/dto/job_id_request.dart'
+    as _i6eejxio;
+import 'package:siteproof_server/src/generated/jobs/dto/job_page.dart'
+    as _izm1mhgy;
+import 'package:siteproof_server/src/generated/jobs/dto/join_job_request.dart'
+    as _i5v1sbho;
 import 'package:siteproof_server/src/generated/protocol.dart';
 import 'package:siteproof_server/src/generated/endpoints.dart';
 export 'package:serverpod_test/serverpod_test_public_exports.dart';
@@ -159,6 +173,8 @@ class TestEndpoints {
   late final _JwtRefreshEndpoint jwtRefresh;
 
   late final _GreetingEndpoint greeting;
+
+  late final _JobEndpoint job;
 }
 
 class _InternalTestEndpoints extends TestEndpoints
@@ -177,6 +193,10 @@ class _InternalTestEndpoints extends TestEndpoints
       serializationManager,
     );
     greeting = _GreetingEndpoint(
+      endpoints,
+      serializationManager,
+    );
+    job = _JobEndpoint(
       endpoints,
       serializationManager,
     );
@@ -667,6 +687,172 @@ class _GreetingEndpoint {
                   _localCallContext.arguments,
                 )
                 as _ida.Future<_iaa8cskr.Greeting>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+}
+
+class _JobEndpoint {
+  _JobEndpoint(
+    this._endpointDispatch,
+    this._serializationManager,
+  );
+
+  final _is.EndpointDispatch _endpointDispatch;
+
+  final _is.SerializationManager _serializationManager;
+
+  _ida.Future<_irin9jc8.JobDetails> createJob(
+    _ist.TestSessionBuilder sessionBuilder,
+    _i94xpeeo.CreateJobRequest request,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'job',
+            method: 'createJob',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'job',
+          methodName: 'createJob',
+          parameters: _ist.testObjectToJson({'request': request}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_irin9jc8.JobDetails>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_izm1mhgy.JobPage> getMyJobs(
+    _ist.TestSessionBuilder sessionBuilder,
+    _izh2fd0p.GetMyJobsRequest request,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'job',
+            method: 'getMyJobs',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'job',
+          methodName: 'getMyJobs',
+          parameters: _ist.testObjectToJson({'request': request}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_izm1mhgy.JobPage>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_irin9jc8.JobDetails> joinJob(
+    _ist.TestSessionBuilder sessionBuilder,
+    _i5v1sbho.JoinJobRequest request,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'job',
+            method: 'joinJob',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'job',
+          methodName: 'joinJob',
+          parameters: _ist.testObjectToJson({'request': request}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_irin9jc8.JobDetails>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_irin9jc8.JobDetails> getJobDetails(
+    _ist.TestSessionBuilder sessionBuilder,
+    _i6eejxio.JobIdRequest request,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'job',
+            method: 'getJobDetails',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'job',
+          methodName: 'getJobDetails',
+          parameters: _ist.testObjectToJson({'request': request}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_irin9jc8.JobDetails>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_i00oj7vr.ChecklistView> getChecklist(
+    _ist.TestSessionBuilder sessionBuilder,
+    _i6eejxio.JobIdRequest request,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'job',
+            method: 'getChecklist',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'job',
+          methodName: 'getChecklist',
+          parameters: _ist.testObjectToJson({'request': request}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i00oj7vr.ChecklistView>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

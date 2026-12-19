@@ -15,9 +15,18 @@ import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
     as _iacs;
 import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
     as _iais;
+import 'package:siteproof_server/src/generated/jobs/dto/create_job_request.dart'
+    as _i94xpeeo;
+import 'package:siteproof_server/src/generated/jobs/dto/get_my_jobs_request.dart'
+    as _izh2fd0p;
+import 'package:siteproof_server/src/generated/jobs/dto/job_id_request.dart'
+    as _i6eejxio;
+import 'package:siteproof_server/src/generated/jobs/dto/join_job_request.dart'
+    as _i5v1sbho;
 import '../auth/email_idp_endpoint.dart' as _iuc1hd5t;
 import '../auth/jwt_refresh_endpoint.dart' as _inwq3ztq;
 import '../greetings/greeting_endpoint.dart' as _il624ik7;
+import '../jobs/job_endpoint.dart' as _ienfm6m4;
 
 class Endpoints extends _is.EndpointDispatch {
   @override
@@ -48,6 +57,12 @@ class Endpoints extends _is.EndpointDispatch {
         ..initialize(
           server,
           'greeting',
+          null,
+        ),
+      'job': _ienfm6m4.JobEndpoint()
+        ..initialize(
+          server,
+          'job',
           null,
         ),
     };
@@ -366,6 +381,104 @@ class Endpoints extends _is.EndpointDispatch {
                   (endpoints['greeting'] as _il624ik7.GreetingEndpoint).hello(
                     session,
                     params['name'],
+                  ),
+        ),
+      },
+    );
+    connectors['job'] = _is.EndpointConnector(
+      name: 'job',
+      endpoint: endpoints['job']!,
+      methodConnectors: {
+        'createJob': _is.MethodConnector(
+          name: 'createJob',
+          params: {
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<_i94xpeeo.CreateJobRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['job'] as _ienfm6m4.JobEndpoint).createJob(
+                session,
+                params['request'],
+              ),
+        ),
+        'getMyJobs': _is.MethodConnector(
+          name: 'getMyJobs',
+          params: {
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<_izh2fd0p.GetMyJobsRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['job'] as _ienfm6m4.JobEndpoint).getMyJobs(
+                session,
+                params['request'],
+              ),
+        ),
+        'joinJob': _is.MethodConnector(
+          name: 'joinJob',
+          params: {
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<_i5v1sbho.JoinJobRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['job'] as _ienfm6m4.JobEndpoint).joinJob(
+                session,
+                params['request'],
+              ),
+        ),
+        'getJobDetails': _is.MethodConnector(
+          name: 'getJobDetails',
+          params: {
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<_i6eejxio.JobIdRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['job'] as _ienfm6m4.JobEndpoint).getJobDetails(
+                    session,
+                    params['request'],
+                  ),
+        ),
+        'getChecklist': _is.MethodConnector(
+          name: 'getChecklist',
+          params: {
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<_i6eejxio.JobIdRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['job'] as _ienfm6m4.JobEndpoint).getChecklist(
+                    session,
+                    params['request'],
                   ),
         ),
       },

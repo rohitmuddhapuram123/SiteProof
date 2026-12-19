@@ -1,0 +1,17 @@
+class: ProofView
+fields:
+  id: int
+  jobId: int
+  checklistItemId: int
+  workerUserId: UuidValue
+  workerDisplayName: String
+  latitude: double
+  longitude: double
+  accuracyMeters: double
+  capturedAt: DateTime
+  locationReadAt: DateTime
+  receivedAt: DateTime
+  distanceMeters: double
+  status: ProofStatus
+  reviewedAt: DateTime?
+  reviewNote: String?

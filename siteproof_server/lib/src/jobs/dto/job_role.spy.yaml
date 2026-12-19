@@ -1,0 +1,4 @@
+enum: JobRole
+values:
+  - contractor
+  - worker

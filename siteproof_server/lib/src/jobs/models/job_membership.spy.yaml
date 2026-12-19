@@ -1,0 +1,13 @@
+class: JobMembership
+table: siteproof_job_membership
+serverOnly: true
+fields:
+  job: Job?, relation
+  workerUser: module:serverpod_auth_core:AuthUser?, relation
+  joinedAt: DateTime
+indexes:
+  siteproof_membership_job_worker_uidx:
+    fields: jobId, workerUserId
+    unique: true
+  siteproof_membership_worker_job_idx:
+    fields: workerUserId, jobId

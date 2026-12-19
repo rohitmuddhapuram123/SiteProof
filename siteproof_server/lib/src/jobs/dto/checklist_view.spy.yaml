@@ -1,0 +1,5 @@
+class: ChecklistView
+fields:
+  jobId: int
+  items: List<ChecklistItemView>
+  progress: JobProgress

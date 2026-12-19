@@ -1,0 +1,16 @@
+enum: SiteProofErrorCode
+values:
+  - invalidInput
+  - notFoundOrForbidden
+  - invalidJoinCode
+  - alreadyJobOwner
+  - rateLimited
+  - requestConflict
+  - uploadExpired
+  - uploadIncomplete
+  - invalidPhoto
+  - storageUnavailable
+  - gpsOutsideRadius
+  - gpsAccuracyTooLow
+  - gpsTimingInvalid
+  - proofAlreadyReviewed

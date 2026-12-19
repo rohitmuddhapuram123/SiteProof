@@ -1,0 +1,4 @@
+class: JobPage
+fields:
+  items: List<JobSummary>
+  nextBeforeId: int?

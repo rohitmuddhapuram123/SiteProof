@@ -1,0 +1,5 @@
+class: JobProgress
+fields:
+  approvedItems: int
+  totalItems: int
+  percent: int
