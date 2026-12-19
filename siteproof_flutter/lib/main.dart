@@ -29,6 +29,9 @@ class MyApp extends StatelessWidget {
     home: Builder(
       builder: (context) => WelcomeScreen(
         accountAction: const _AccountAction(),
+        onOpenLiveWorker: () => Navigator.of(context).push<void>(
+          MaterialPageRoute(builder: (_) => const _AccountScreen()),
+        ),
         onOpenLiveContractor: () => Navigator.of(context).push<void>(
           MaterialPageRoute(builder: (_) => const _LiveContractorRoute()),
         ),
@@ -69,7 +72,12 @@ class _AccountScreen extends StatelessWidget {
         ),
       ],
     ),
-    body: const SignInScreen(child: WorkerScreen()),
+    body: ValueListenableBuilder(
+      valueListenable: client.auth.authInfoListenable,
+      builder: (context, auth, _) => SignInScreen(
+        child: WorkerScreen(key: ValueKey(auth?.authUserId)),
+      ),
+    ),
   );
 }
 

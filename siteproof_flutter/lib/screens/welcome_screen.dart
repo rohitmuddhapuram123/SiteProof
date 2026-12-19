@@ -10,10 +10,12 @@ class WelcomeScreen extends StatelessWidget {
     super.key,
     this.accountAction,
     this.onOpenLiveContractor,
+    this.onOpenLiveWorker,
   });
 
   final Widget? accountAction;
   final VoidCallback? onOpenLiveContractor;
+  final VoidCallback? onOpenLiveWorker;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -42,6 +44,16 @@ class WelcomeScreen extends StatelessWidget {
                       description: 'Sign in to create and manage your jobs.',
                       onTap: open,
                     ),
+                    if (onOpenLiveWorker case final openWorker?) ...[
+                      const SizedBox(height: 10),
+                      _RoleCard(
+                        icon: Icons.engineering_outlined,
+                        title: 'Live worker',
+                        description:
+                            'Sign in to join jobs from your contractor.',
+                        onTap: openWorker,
+                      ),
+                    ],
                     const SizedBox(height: 22),
                   ],
                   const Heading('Choose your role'),

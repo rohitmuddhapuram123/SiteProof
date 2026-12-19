@@ -6,19 +6,26 @@ class WorkerJob {
     required this.title,
     required this.site,
     required this.items,
+    this.radiusMeters,
+    this.approvedCount = 0,
+    this.itemCount = 0,
   });
 
   final String id;
   final String title;
   final String site;
   final List<ChecklistItem> items;
+  final int? radiusMeters;
+  final int approvedCount;
+  final int itemCount;
 }
 
 class ChecklistItem {
-  const ChecklistItem(this.id, this.title);
+  const ChecklistItem(this.id, this.title, {this.isComplete = false});
 
   final String id;
   final String title;
+  final bool isComplete;
 }
 
 class EvidenceLocation {

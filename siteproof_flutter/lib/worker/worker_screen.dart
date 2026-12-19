@@ -1,6 +1,9 @@
 // Match the Material widgets in the Serverpod authentication UI.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'capture_screen.dart';
@@ -39,6 +42,50 @@ class _WorkerScreenState extends ConsumerState<WorkerScreen> {
   Map<String, WorkerJob> get _jobs => _session.jobs;
   Map<String, Set<String>> get _submitted => _session.submitted;
   bool _joining = false;
+  bool _fetching = false;
+  String? _jobsError;
+  WorkerJob? _failedJob;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.demo) _loadLiveJobs();
+  }
+
+  Future<void> _loadLiveJobs({WorkerJob? open}) async {
+    if (_fetching || _joining) return;
+    setState(() {
+      _fetching = true;
+      _jobsError = null;
+      _failedJob = null;
+    });
+    try {
+      final repository = ref.read(liveWorkerRepositoryProvider);
+      if (open != null) {
+        final job = await repository.getJob(open.id);
+        if (mounted) await _openJob(job);
+      } else {
+        final jobs = await repository.listJoined();
+        if (!mounted) return;
+        setState(() {
+          _jobs.clear();
+          _jobs.addEntries(jobs.map((job) => MapEntry(job.id, job)));
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _failedJob = open;
+          _jobsError = error is WorkerFailure
+              ? error.message
+              : 'Could not load jobs or checklist. Try again.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _fetching = false);
+    }
+  }
+
   String? _error;
 
   @override
@@ -48,7 +95,7 @@ class _WorkerScreenState extends ConsumerState<WorkerScreen> {
   }
 
   Future<void> _join() async {
-    if (_joining) return;
+    if (_joining || _fetching) return;
     final code = _code.text.trim();
     if (code.isEmpty) {
       setState(() => _error = 'Enter a job code.');
@@ -127,23 +174,42 @@ class _WorkerScreenState extends ConsumerState<WorkerScreen> {
         const SizedBox(height: 12),
         FilledButton.icon(
           key: const Key('worker_join'),
-          onPressed: _joining ? null : _join,
+          onPressed: _joining || _fetching ? null : _join,
           icon: const Icon(Icons.arrow_forward),
           label: Text(_joining ? 'Joining…' : 'Join job'),
         ),
         const SizedBox(height: 28),
         Text('Joined jobs', style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
-        if (_jobs.isEmpty) const Text('Your jobs will appear here.'),
+        if (!widget.demo && !_fetching)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: _joining
+                  ? null
+                  : () => _loadLiveJobs(open: _failedJob),
+              child: Text(_jobsError == null ? 'Refresh jobs' : 'Retry'),
+            ),
+          ),
+        if (_fetching) const LinearProgressIndicator(),
+        if (_jobsError case final message?)
+          Text(message, style: TextStyle(color: theme.colorScheme.error)),
+        if (_jobs.isEmpty && !_fetching && _jobsError == null)
+          const Text('Your jobs will appear here.'),
         for (final job in _jobs.values)
           Card(
             child: ListTile(
               title: Text(job.title),
               subtitle: Text(
-                '${_submitted[job.id]?.length ?? 0} of ${job.items.length} items submitted',
+                widget.demo
+                    ? '${_submitted[job.id]?.length ?? 0} of ${job.items.length} items submitted'
+                    : '${job.approvedCount} of ${job.itemCount} items approved',
               ),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => _openJob(job),
+              onTap: _fetching || _joining
+                  ? null
+                  : () =>
+                        widget.demo ? _openJob(job) : _loadLiveJobs(open: job),
             ),
           ),
       ],
@@ -183,7 +249,7 @@ class _ChecklistScreenState extends State<_ChecklistScreen> {
   Widget build(BuildContext context) {
     final job = widget.job;
     final theme = Theme.of(context);
-    final completed = widget.submitted.length;
+    final completed = widget.demo ? widget.submitted.length : job.approvedCount;
     return Scaffold(
       appBar: AppBar(title: const Text('Site checklist')),
       body: _WorkerContent(
@@ -198,7 +264,9 @@ class _ChecklistScreenState extends State<_ChecklistScreen> {
             semanticsLabel: 'Checklist progress',
           ),
           const SizedBox(height: 8),
-          Text('$completed of ${job.items.length} items submitted'),
+          Text(
+            '$completed of ${job.items.length} items ${widget.demo ? 'submitted' : 'approved'}',
+          ),
           const SizedBox(height: 20),
           if (job.items.isEmpty)
             const Text('There are no checklist items yet.'),
@@ -212,8 +280,10 @@ class _ChecklistScreenState extends State<_ChecklistScreen> {
                 ),
                 title: Text(item.title),
                 subtitle: Text(
-                  widget.submitted.contains(item.id)
-                      ? (widget.demo ? 'Saved in demo' : 'Pending review')
+                  widget.demo && widget.submitted.contains(item.id)
+                      ? 'Saved in demo'
+                      : item.isComplete
+                      ? 'Approved'
                       : 'Photo and location required',
                 ),
                 trailing: const Icon(Icons.chevron_right),
@@ -244,6 +314,8 @@ class _EvidenceScreen extends ConsumerStatefulWidget {
 
 class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
   EvidencePhoto? _photo;
+  WorkerUploadAttempt _upload = WorkerUploadAttempt();
+  String? _confirmed;
   EvidenceLocation? _location;
   bool _busy = false;
   String? _error;
@@ -256,31 +328,50 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
       setState(() {
         _photo = photo;
         _location = null;
+        _upload = WorkerUploadAttempt();
+        _confirmed = null;
       });
     }, 'Could not open the camera.');
   }
 
   Future<void> _locate() async {
     if (_busy) return;
+    setState(() => _location = null);
     await _perform(() async {
       final location = await ref.read(evidenceLocationProvider)();
-      if (mounted) setState(() => _location = location);
+      if (!mounted) return;
+      final maxAccuracy = math.min(30, widget.job.radiusMeters ?? 30);
+      if (!widget.demo && location.accuracy > maxAccuracy) {
+        throw WorkerFailure(
+          'GPS accuracy is ±${location.accuracy.ceil()} m. Move to an open area and retry for ±$maxAccuracy m or better.',
+        );
+      }
+      setState(() => _location = location);
     }, 'Could not obtain a location.');
   }
 
   Future<void> _submit(EvidencePhoto photo, EvidenceLocation location) async {
     if (_busy) return;
     await _perform(() async {
-      await ref
-          .read(workerRepositoryProvider(widget.demo))
-          .submit(
-            widget.job,
-            widget.item,
-            photo,
-            location,
-          );
-      if (mounted) Navigator.of(context).pop(true);
-    }, 'Could not submit evidence. Your photo is ready to retry.');
+      if (widget.demo) {
+        await ref
+            .read(workerRepositoryProvider(true))
+            .submit(widget.job, widget.item, photo, location);
+        if (mounted) Navigator.of(context).pop(true);
+        return;
+      }
+      final proof = await ref
+          .read(liveEvidenceRepositoryProvider)
+          .submit(_upload, widget.item, photo, location);
+      if (!mounted) return;
+      setState(() {
+        _confirmed =
+            'Evidence #${proof.id} · ${proof.status.name}. You can capture another photo for this task.';
+        _photo = null;
+        _location = null;
+        _upload = WorkerUploadAttempt();
+      });
+    }, 'Could not confirm the submission. Retry with the same photo.');
   }
 
   Future<void> _perform(Future<void> Function() action, String fallback) async {
@@ -304,69 +395,89 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
     final photo = _photo;
     final location = _location;
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Evidence')),
-      body: _WorkerContent(
-        children: [
-          Text(widget.item.title, style: theme.textTheme.headlineSmall),
-          if (widget.demo)
-            const Text('Demo evidence stays here. Location is unverified.'),
-          const SizedBox(height: 16),
-          if (photo != null) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Image.memory(
-                photo.jpeg,
-                height: 240,
-                fit: BoxFit.contain,
-                semanticLabel: 'Captured evidence photo',
+    return PopScope(
+      canPop: !_busy,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Evidence')),
+        body: _WorkerContent(
+          children: [
+            Text(widget.item.title, style: theme.textTheme.headlineSmall),
+            if (widget.demo)
+              const Text('Demo evidence stays here. Location is unverified.'),
+            const SizedBox(height: 16),
+            if (_confirmed case final message?) Text(message),
+            if (photo != null) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Image.memory(
+                  photo.jpeg,
+                  height: 240,
+                  fit: BoxFit.contain,
+                  semanticLabel: 'Captured evidence photo',
+                ),
               ),
+              const SizedBox(height: 8),
+              Text(
+                '${(photo.jpeg.length / 1024).toStringAsFixed(1)} KB · JPEG',
+              ),
+              if (!widget.demo) ...[
+                Text('${photo.jpeg.lengthInBytes} bytes'),
+                Text('Captured ${photo.capturedAt.toIso8601String()}'),
+              ],
+              const SizedBox(height: 12),
+            ],
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _capture,
+              icon: const Icon(Icons.camera_alt_outlined),
+              label: Text(photo == null ? 'Open camera' : 'Retake photo'),
             ),
-            const SizedBox(height: 8),
-            Text('${(photo.jpeg.length / 1024).toStringAsFixed(1)} KB · JPEG'),
             const SizedBox(height: 12),
-          ],
-          OutlinedButton.icon(
-            onPressed: _busy ? null : _capture,
-            icon: const Icon(Icons.camera_alt_outlined),
-            label: Text(photo == null ? 'Open camera' : 'Retake photo'),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _busy || photo == null ? null : _locate,
-            icon: const Icon(Icons.my_location),
-            label: Text(
-              location == null ? 'Get current location' : 'Refresh location',
-            ),
-          ),
-          if (location != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                'Location attached · accuracy ±${location.accuracy.ceil()} m',
+            OutlinedButton.icon(
+              onPressed: _busy || photo == null ? null : _locate,
+              icon: const Icon(Icons.my_location),
+              label: Text(
+                location == null ? 'Get current location' : 'Refresh location',
               ),
             ),
-          if (_busy) ...[
-            const SizedBox(height: 12),
-            const LinearProgressIndicator(),
-          ],
-          if (_error case final message?)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(
-                message,
-                style: TextStyle(color: theme.colorScheme.error),
+            if (location != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Location attached · accuracy ±${location.accuracy.ceil()} m',
+                ),
+              ),
+            if (!widget.demo && location != null) ...[
+              Text(
+                '${location.latitude.toStringAsFixed(6)}, ${location.longitude.toStringAsFixed(6)}',
+              ),
+              Text('GPS fix ${location.recordedAt.toIso8601String()}'),
+            ],
+            if (_busy) ...[
+              const SizedBox(height: 12),
+              const LinearProgressIndicator(),
+            ],
+            if (_error case final message?)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  message,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: _busy || photo == null || location == null
+                  ? null
+                  : () => _submit(photo, location),
+              icon: Icon(
+                widget.demo ? Icons.check : Icons.cloud_upload_outlined,
+              ),
+              label: Text(
+                widget.demo ? 'Save demo evidence' : 'Upload evidence',
               ),
             ),
-          const SizedBox(height: 20),
-          FilledButton.icon(
-            onPressed: _busy || photo == null || location == null
-                ? null
-                : () => _submit(photo, location),
-            icon: Icon(widget.demo ? Icons.check : Icons.cloud_upload_outlined),
-            label: Text(widget.demo ? 'Save demo evidence' : 'Submit evidence'),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
