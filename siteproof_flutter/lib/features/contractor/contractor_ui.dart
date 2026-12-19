@@ -73,16 +73,19 @@ class ContractorPage extends StatelessWidget {
     required this.children,
     this.isHome = false,
     this.onClose,
+    this.actions = const [],
   });
 
   final String title;
   final List<Widget> children;
   final bool isHome;
   final VoidCallback? onClose;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
+      actions: actions,
       automaticallyImplyLeading: !isHome,
       leading: onClose == null ? null : BackButton(onPressed: onClose),
       title: isHome
@@ -281,13 +284,12 @@ class StatusBadge extends StatelessWidget {
 class ChecklistProgress extends StatelessWidget {
   const ChecklistProgress({super.key, required this.job});
 
-  final ContractorJob job;
+  final ContractorJobSummary job;
 
   @override
   Widget build(BuildContext context) {
     final complete = job.completedCount;
-    final total = job.checklist.length;
-    final progress = total == 0 ? 0.0 : complete / total;
+    final total = job.totalCount;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -297,7 +299,7 @@ class ChecklistProgress extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         LinearProgressIndicator(
-          value: progress,
+          value: job.completionFraction,
           minHeight: 8,
           borderRadius: BorderRadius.circular(6),
           color: const Color(0xFF15803D),

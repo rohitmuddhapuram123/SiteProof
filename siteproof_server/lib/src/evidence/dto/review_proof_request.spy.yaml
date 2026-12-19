@@ -1,0 +1,5 @@
+class: ReviewProofRequest
+fields:
+  proofId: int
+  decision: ReviewDecision
+  note: String?

@@ -10,9 +10,10 @@ import 'contractor_ui.dart';
 
 /// Mount as the contractor route's body, below the app's authentication gate.
 class ContractorFeature extends StatefulWidget {
-  const ContractorFeature({super.key, this.onClose});
+  const ContractorFeature({super.key, this.onClose, this.actions = const []});
 
   final VoidCallback? onClose;
+  final List<Widget> actions;
 
   @override
   State<ContractorFeature> createState() => _ContractorFeatureState();
@@ -26,7 +27,8 @@ class _ContractorFeatureState extends State<ContractorFeature> {
       child: Navigator(
         key: _navigator,
         onGenerateRoute: (_) => MaterialPageRoute<void>(
-          builder: (_) => _Dashboard(onClose: widget.onClose),
+          builder: (_) =>
+              _Dashboard(onClose: widget.onClose, actions: widget.actions),
         ),
       ),
     ),
@@ -35,10 +37,42 @@ class _ContractorFeatureState extends State<ContractorFeature> {
   final _navigator = GlobalKey<NavigatorState>();
 }
 
-class _Dashboard extends ConsumerWidget {
-  const _Dashboard({this.onClose});
+class _Dashboard extends ConsumerStatefulWidget {
+  const _Dashboard({this.onClose, required this.actions});
 
   final VoidCallback? onClose;
+  final List<Widget> actions;
+
+  @override
+  ConsumerState<_Dashboard> createState() => _DashboardState();
+}
+
+class _DashboardState extends ConsumerState<_Dashboard> {
+  bool _loadingMore = false;
+  String? _pageError;
+
+  Future<void> _loadMore() async {
+    if (_loadingMore) return;
+    setState(() {
+      _loadingMore = true;
+      _pageError = null;
+    });
+    try {
+      await ref.read(contractorJobsProvider.notifier).loadMore();
+    } catch (error) {
+      if (mounted) setState(() => _pageError = _jobError(error));
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
+    }
+  }
+
+  void _refresh() {
+    setState(() => _pageError = null);
+    ref.invalidate(contractorJobsProvider);
+  }
+
+  String _jobError(Object? error) =>
+      error is ContractorFailure ? error.message : 'Please try again.';
 
   Future<void> _createJob(BuildContext context) async {
     final jobId = await Navigator.of(context).push<String>(
@@ -60,14 +94,24 @@ class _Dashboard extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final state = ref.watch(contractorJobsProvider);
-    final jobs = state.value ?? const <ContractorJob>[];
+    final page = state.value;
+    final jobs = page?.items ?? const <ContractorJobSummary>[];
     final isDemo = ref.watch(contractorRepositoryProvider).isDemo;
     return ContractorPage(
       title: 'SiteProof',
       isHome: true,
-      onClose: onClose,
+      onClose: widget.onClose,
+      actions: [
+        if (!isDemo)
+          IconButton(
+            tooltip: 'Refresh jobs',
+            icon: const Icon(Icons.refresh),
+            onPressed: state.isLoading || _loadingMore ? null : _refresh,
+          ),
+        ...widget.actions,
+      ],
       children: [
         Panel(
           color: navy,
@@ -84,7 +128,7 @@ class _Dashboard extends ConsumerWidget {
                 ),
               );
               final action = FilledButton.icon(
-                onPressed: state.isLoading || state.hasError
+                onPressed: state.isLoading || state.hasError || _loadingMore
                     ? null
                     : () => _createJob(context),
                 icon: const Icon(Icons.add),
@@ -106,10 +150,15 @@ class _Dashboard extends ConsumerWidget {
             },
           ),
         ),
-        if (isDemo) ...[
-          const SizedBox(height: 12),
-          const DemoNotice(),
-        ],
+        const SizedBox(height: 12),
+        if (isDemo)
+          const DemoNotice()
+        else
+          const Panel(
+            child: MutedText(
+              'Live jobs · Evidence uploads and reviews are coming in the next backend phase.',
+            ),
+          ),
         const SizedBox(height: 20),
         if (state.isLoading)
           const Center(
@@ -119,9 +168,9 @@ class _Dashboard extends ConsumerWidget {
           PageMessage(
             icon: Icons.error_outline,
             title: 'Could not load jobs',
-            message: 'Please try again.',
+            message: _jobError(state.error),
             action: OutlinedButton(
-              onPressed: () => ref.invalidate(contractorJobsProvider),
+              onPressed: _refresh,
               child: const Text('Retry'),
             ),
           )
@@ -129,6 +178,8 @@ class _Dashboard extends ConsumerWidget {
           _Summary(jobs: jobs),
           const SizedBox(height: 22),
           const Heading('Your jobs'),
+          if (page?.nextBeforeId != null)
+            const MutedText('Totals reflect the jobs loaded below.'),
           const SizedBox(height: 10),
           if (jobs.isEmpty)
             const PageMessage(
@@ -158,6 +209,23 @@ class _Dashboard extends ConsumerWidget {
                 );
               },
             ),
+          if (_pageError case final error?) ...[
+            const SizedBox(height: 12),
+            FormFeedback(error),
+          ],
+          if (page?.nextBeforeId != null) ...[
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: _loadingMore ? null : _loadMore,
+              child: Text(
+                _loadingMore
+                    ? 'Loading jobs…'
+                    : _pageError != null
+                    ? 'Retry loading more jobs'
+                    : 'Load more jobs',
+              ),
+            ),
+          ],
         ],
       ],
     );
@@ -167,7 +235,7 @@ class _Dashboard extends ConsumerWidget {
 class _Summary extends StatelessWidget {
   const _Summary({required this.jobs});
 
-  final List<ContractorJob> jobs;
+  final List<ContractorJobSummary> jobs;
 
   @override
   Widget build(BuildContext context) {
@@ -242,7 +310,7 @@ class _Summary extends StatelessWidget {
 class _JobCard extends StatelessWidget {
   const _JobCard({required this.job, required this.onTap});
 
-  final ContractorJob job;
+  final ContractorJobSummary job;
   final VoidCallback onTap;
 
   @override
@@ -255,12 +323,12 @@ class _JobCard extends StatelessWidget {
           children: [
             const Icon(Icons.domain_outlined, color: navy),
             const SizedBox(width: 9),
-            Expanded(child: Heading(job.site.title)),
+            Expanded(child: Heading(job.title)),
             const Icon(Icons.chevron_right, color: muted),
           ],
         ),
         const SizedBox(height: 5),
-        MutedText(job.site.description),
+        MutedText(job.description),
         const SizedBox(height: 14),
         ChecklistProgress(job: job),
         const SizedBox(height: 12),

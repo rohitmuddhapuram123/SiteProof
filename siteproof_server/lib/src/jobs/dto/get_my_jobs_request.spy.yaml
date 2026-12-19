@@ -1,0 +1,4 @@
+class: GetMyJobsRequest
+fields:
+  role: JobRole
+  page: PageRequest?

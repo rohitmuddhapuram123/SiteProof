@@ -1,0 +1,6 @@
+class: ChecklistItemView
+fields:
+  id: int
+  title: String
+  position: int
+  isComplete: bool

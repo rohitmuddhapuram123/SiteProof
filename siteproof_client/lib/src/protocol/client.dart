@@ -19,6 +19,20 @@ import 'package:serverpod_auth_idp_client/serverpod_auth_idp_client.dart'
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 import 'package:siteproof_client/src/protocol/greetings/greeting.dart'
     as _ilapdqh6;
+import 'package:siteproof_client/src/protocol/jobs/dto/checklist_view.dart'
+    as _ip240ivd;
+import 'package:siteproof_client/src/protocol/jobs/dto/create_job_request.dart'
+    as _i2gqtdje;
+import 'package:siteproof_client/src/protocol/jobs/dto/get_my_jobs_request.dart'
+    as _i5tnc52d;
+import 'package:siteproof_client/src/protocol/jobs/dto/job_details.dart'
+    as _imgu3arg;
+import 'package:siteproof_client/src/protocol/jobs/dto/job_id_request.dart'
+    as _inu3k0uz;
+import 'package:siteproof_client/src/protocol/jobs/dto/job_page.dart'
+    as _i39bmwzl;
+import 'package:siteproof_client/src/protocol/jobs/dto/join_job_request.dart'
+    as _i7wjmrpj;
 import 'protocol.dart' as _il2as5qe;
 
 /// By extending [EmailOtpIdpBaseEndpoint], the email identity provider
@@ -370,6 +384,53 @@ class EndpointGreeting extends _isc.EndpointRef {
       );
 }
 
+/// {@category Endpoint}
+class EndpointJob extends _isc.EndpointRef {
+  EndpointJob(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'job';
+
+  _ida.Future<_imgu3arg.JobDetails> createJob(
+    _i2gqtdje.CreateJobRequest request,
+  ) => caller.callServerEndpoint<_imgu3arg.JobDetails>(
+    'job',
+    'createJob',
+    {'request': request},
+  );
+
+  _ida.Future<_i39bmwzl.JobPage> getMyJobs(
+    _i5tnc52d.GetMyJobsRequest request,
+  ) => caller.callServerEndpoint<_i39bmwzl.JobPage>(
+    'job',
+    'getMyJobs',
+    {'request': request},
+  );
+
+  _ida.Future<_imgu3arg.JobDetails> joinJob(_i7wjmrpj.JoinJobRequest request) =>
+      caller.callServerEndpoint<_imgu3arg.JobDetails>(
+        'job',
+        'joinJob',
+        {'request': request},
+      );
+
+  _ida.Future<_imgu3arg.JobDetails> getJobDetails(
+    _inu3k0uz.JobIdRequest request,
+  ) => caller.callServerEndpoint<_imgu3arg.JobDetails>(
+    'job',
+    'getJobDetails',
+    {'request': request},
+  );
+
+  _ida.Future<_ip240ivd.ChecklistView> getChecklist(
+    _inu3k0uz.JobIdRequest request,
+  ) => caller.callServerEndpoint<_ip240ivd.ChecklistView>(
+    'job',
+    'getChecklist',
+    {'request': request},
+  );
+}
+
 class Modules {
   Modules(Client client) : _client = client;
 
@@ -414,6 +475,8 @@ class Client extends _isc.ServerpodClientShared {
 
   late final EndpointGreeting greeting = EndpointGreeting(this);
 
+  late final EndpointJob job = EndpointJob(this);
+
   late final Modules modules = Modules(this);
 
   @override
@@ -421,6 +484,7 @@ class Client extends _isc.ServerpodClientShared {
     'emailIdp': emailIdp,
     'jwtRefresh': jwtRefresh,
     'greeting': greeting,
+    'job': job,
   };
 
   @override

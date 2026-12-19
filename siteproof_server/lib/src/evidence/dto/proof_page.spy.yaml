@@ -1,0 +1,4 @@
+class: ProofPage
+fields:
+  items: List<ProofView>
+  nextBeforeId: int?

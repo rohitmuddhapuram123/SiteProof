@@ -1,0 +1,9 @@
+class: JobSummary
+fields:
+  id: int
+  title: String
+  siteDescription: String
+  role: JobRole
+  createdAt: DateTime
+  progress: JobProgress
+  pendingReviewCount: int

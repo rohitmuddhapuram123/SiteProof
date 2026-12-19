@@ -12,24 +12,45 @@ final contractorRepositoryProvider = Provider<ContractorRepository>(
 );
 
 final contractorJobsProvider =
-    AsyncNotifierProvider<ContractorJobs, List<ContractorJob>>(
+    AsyncNotifierProvider<ContractorJobs, ContractorJobsPage>(
       ContractorJobs.new,
       dependencies: [contractorRepositoryProvider],
       retry: (_, _) => null,
     );
 
-class ContractorJobs extends AsyncNotifier<List<ContractorJob>> {
+class ContractorJobs extends AsyncNotifier<ContractorJobsPage> {
   ContractorRepository get _repository =>
       ref.read(contractorRepositoryProvider);
 
   @override
-  Future<List<ContractorJob>> build() =>
-      ref.watch(contractorRepositoryProvider).listOwned();
+  Future<ContractorJobsPage> build() =>
+      ref.watch(contractorRepositoryProvider).listOwnedPage();
+
+  Future<void> loadMore() async {
+    final beforeId = state.requireValue.nextBeforeId;
+    if (beforeId == null) return;
+    final page = await _repository.listOwnedPage(beforeId: beforeId);
+    if (!ref.mounted || state.value?.nextBeforeId != beforeId) return;
+    final current = state.requireValue.items;
+    final loadedIds = {for (final job in current) job.id};
+    state = AsyncData(
+      ContractorJobsPage(
+        [...current, ...page.items.where((job) => !loadedIds.contains(job.id))],
+        nextBeforeId: page.nextBeforeId,
+      ),
+    );
+  }
 
   Future<ContractorJob> create(JobDraft draft) async {
     final job = await _repository.createJob(draft);
-    if (ref.mounted) {
-      state = AsyncData(List.unmodifiable([job, ...state.requireValue]));
+    if (ref.mounted && state.value != null) {
+      final page = state.requireValue;
+      state = AsyncData(
+        ContractorJobsPage(
+          [job, ...page.items.where((current) => current.id != job.id)],
+          nextBeforeId: page.nextBeforeId,
+        ),
+      );
     }
     return job;
   }
@@ -46,12 +67,12 @@ class ContractorJobs extends AsyncNotifier<List<ContractorJob>> {
       decision: decision,
       note: note,
     );
-    if (ref.mounted) {
+    if (ref.mounted && state.value != null) {
+      final page = state.requireValue;
       state = AsyncData(
-        List.unmodifiable([
-          for (final current in state.requireValue)
-            current.id == jobId ? job : current,
-        ]),
+        ContractorJobsPage([
+          for (final current in page.items) current.id == jobId ? job : current,
+        ], nextBeforeId: page.nextBeforeId),
       );
     }
   }
@@ -61,7 +82,16 @@ final contractorJobProvider = Provider.family<ContractorJob?, String>(
   (ref, id) => ref
       .watch(contractorJobsProvider)
       .value
-      ?.where((job) => job.id == id)
+      ?.items
+      .whereType<ContractorJob>()
+      .where((job) => job.id == id)
       .firstOrNull,
   dependencies: [contractorJobsProvider],
 );
+
+final liveContractorJobProvider = FutureProvider.autoDispose
+    .family<ContractorJob, String>(
+      (ref, id) => ref.watch(contractorRepositoryProvider).getJob(id),
+      dependencies: [contractorRepositoryProvider],
+      retry: (_, _) => null,
+    );

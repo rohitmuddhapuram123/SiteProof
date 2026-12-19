@@ -1,0 +1,8 @@
+class: JobDetails
+fields:
+  job: JobSummary
+  latitude: double
+  longitude: double
+  radiusMeters: int
+  joinCode: String?
+  items: List<ChecklistItemView>

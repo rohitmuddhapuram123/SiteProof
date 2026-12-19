@@ -4,7 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:serverpod_auth_idp_flutter/serverpod_auth_idp_flutter.dart';
 
 import 'client.dart';
+import 'features/contractor/contractor_feature.dart';
+import 'features/contractor/contractor_state.dart';
 import 'features/contractor/contractor_ui.dart';
+import 'features/contractor/serverpod_contractor_repository.dart';
 import 'screens/sign_in_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'worker/worker_screen.dart';
@@ -23,7 +26,14 @@ class MyApp extends StatelessWidget {
     title: 'SiteProof',
     debugShowCheckedModeBanner: false,
     theme: contractorTheme(),
-    home: const WelcomeScreen(accountAction: _AccountAction()),
+    home: Builder(
+      builder: (context) => WelcomeScreen(
+        accountAction: const _AccountAction(),
+        onOpenLiveContractor: () => Navigator.of(context).push<void>(
+          MaterialPageRoute(builder: (_) => const _LiveContractorRoute()),
+        ),
+      ),
+    ),
   );
 }
 
@@ -46,6 +56,57 @@ class _AccountAction extends StatelessWidget {
 class _AccountScreen extends StatelessWidget {
   const _AccountScreen();
 
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('SiteProof account'),
+      actions: [
+        ValueListenableBuilder(
+          valueListenable: client.auth.authInfoListenable,
+          builder: (context, _, _) => client.auth.isAuthenticated
+              ? const _SignOutButton()
+              : const SizedBox.shrink(),
+        ),
+      ],
+    ),
+    body: const SignInScreen(child: WorkerScreen()),
+  );
+}
+
+class _LiveContractorRoute extends StatelessWidget {
+  const _LiveContractorRoute();
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: client.auth.authInfoListenable,
+    builder: (context, auth, _) {
+      if (auth == null || !client.auth.isAuthenticated) {
+        return Scaffold(
+          appBar: AppBar(title: const Text('Live contractor sign-in')),
+          body: const SignInScreen(child: SizedBox.shrink()),
+        );
+      }
+
+      // Destroy live routes, cached jobs and pending creates when the account changes.
+      return ProviderScope(
+        key: ValueKey(auth.authUserId),
+        overrides: [
+          contractorRepositoryProvider.overrideWith(
+            (_) => ServerpodContractorRepository(client.job),
+          ),
+        ],
+        child: ContractorFeature(
+          onClose: () => Navigator.of(context).pop(),
+          actions: const [_SignOutButton()],
+        ),
+      );
+    },
+  );
+}
+
+class _SignOutButton extends StatelessWidget {
+  const _SignOutButton();
+
   Future<void> _signOut(BuildContext context) async {
     try {
       await client.auth.signOutDevice();
@@ -59,22 +120,9 @@ class _AccountScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('SiteProof account'),
-      actions: [
-        ValueListenableBuilder(
-          valueListenable: client.auth.authInfoListenable,
-          builder: (context, _, _) => client.auth.isAuthenticated
-              ? IconButton(
-                  onPressed: () => _signOut(context),
-                  tooltip: 'Sign out',
-                  icon: const Icon(Icons.logout),
-                )
-              : const SizedBox.shrink(),
-        ),
-      ],
-    ),
-    body: const SignInScreen(child: WorkerScreen()),
+  Widget build(BuildContext context) => IconButton(
+    onPressed: () => _signOut(context),
+    tooltip: 'Sign out',
+    icon: const Icon(Icons.logout),
   );
 }

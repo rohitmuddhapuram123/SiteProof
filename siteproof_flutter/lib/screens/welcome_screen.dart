@@ -6,9 +6,14 @@ import '../features/contractor/contractor_ui.dart';
 import '../worker/worker_screen.dart';
 
 class WelcomeScreen extends StatelessWidget {
-  const WelcomeScreen({super.key, this.accountAction});
+  const WelcomeScreen({
+    super.key,
+    this.accountAction,
+    this.onOpenLiveContractor,
+  });
 
   final Widget? accountAction;
+  final VoidCallback? onOpenLiveContractor;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -28,6 +33,17 @@ class WelcomeScreen extends StatelessWidget {
                 children: [
                   const _WelcomeBanner(),
                   const SizedBox(height: 22),
+                  if (onOpenLiveContractor case final open?) ...[
+                    const Heading('Live jobs'),
+                    const SizedBox(height: 10),
+                    _RoleCard(
+                      icon: Icons.domain_outlined,
+                      title: 'Live contractor',
+                      description: 'Sign in to create and manage your jobs.',
+                      onTap: open,
+                    ),
+                    const SizedBox(height: 22),
+                  ],
                   const Heading('Choose your role'),
                   const SizedBox(height: 8),
                   const MutedText(

@@ -31,33 +31,81 @@ class JobDraft {
   final List<String> checklistTitles;
 }
 
-class ContractorJob {
+class ContractorJobSummary {
+  const ContractorJobSummary({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.completedCount,
+    required this.totalCount,
+    required this.completionFraction,
+    required this.pendingCount,
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final int completedCount;
+  final int totalCount;
+  final double completionFraction;
+  final int pendingCount;
+}
+
+class ContractorJob implements ContractorJobSummary {
   ContractorJob({
     required this.id,
     required this.joinCode,
     required this.site,
     required Iterable<ChecklistItem> checklist,
     Iterable<ContractorEvidence> evidence = const [],
+    this.serverSummary,
+    Set<String>? serverCompletedItemIds,
   }) : checklist = List.unmodifiable(checklist),
-       evidence = List.unmodifiable(evidence);
+       evidence = List.unmodifiable(evidence),
+       _serverCompletedItemIds = serverCompletedItemIds == null
+           ? null
+           : Set.unmodifiable(serverCompletedItemIds);
 
+  @override
   final String id;
   final String joinCode;
   final JobDraft site;
   final List<ChecklistItem> checklist;
   final List<ContractorEvidence> evidence;
+  final ContractorJobSummary? serverSummary;
+  final Set<String>? _serverCompletedItemIds;
 
-  Set<String> get completedItemIds => {
-    for (final submission in evidence)
-      if (submission.review == EvidenceReview.approved) submission.itemId,
-  };
+  @override
+  String get title => site.title;
 
+  @override
+  String get description => site.description;
+
+  Set<String> get completedItemIds =>
+      _serverCompletedItemIds ??
+      {
+        for (final submission in evidence)
+          if (submission.review == EvidenceReview.approved) submission.itemId,
+      };
+
+  @override
   int get completedCount {
+    if (serverSummary case final summary?) return summary.completedCount;
     final completed = completedItemIds;
     return checklist.where((item) => completed.contains(item.id)).length;
   }
 
+  @override
+  int get totalCount => serverSummary?.totalCount ?? checklist.length;
+
+  @override
+  double get completionFraction =>
+      serverSummary?.completionFraction ??
+      (totalCount == 0 ? 0 : completedCount / totalCount);
+
+  @override
   int get pendingCount =>
+      serverSummary?.pendingCount ??
       evidence.where((entry) => entry.review == EvidenceReview.pending).length;
 
   String taskTitle(String itemId) =>
@@ -71,6 +119,8 @@ class ContractorJob {
         site: site,
         checklist: checklist,
         evidence: next,
+        serverSummary: serverSummary,
+        serverCompletedItemIds: _serverCompletedItemIds,
       );
 }
 
@@ -125,7 +175,9 @@ class ContractorFailure implements Exception {
 abstract interface class ContractorRepository {
   bool get isDemo;
 
-  Future<List<ContractorJob>> listOwned();
+  Future<ContractorJobsPage> listOwnedPage({String? beforeId});
+
+  Future<ContractorJob> getJob(String jobId);
 
   Future<ContractorJob> createJob(JobDraft draft);
 
@@ -135,6 +187,14 @@ abstract interface class ContractorRepository {
     required EvidenceReview decision,
     String? note,
   });
+}
+
+class ContractorJobsPage {
+  ContractorJobsPage(Iterable<ContractorJobSummary> items, {this.nextBeforeId})
+    : items = List.unmodifiable(items);
+
+  final List<ContractorJobSummary> items;
+  final String? nextBeforeId;
 }
 
 class FixtureContractorRepository implements ContractorRepository {
@@ -150,8 +210,16 @@ class FixtureContractorRepository implements ContractorRepository {
   @override
   bool get isDemo => true;
 
-  @override
   Future<List<ContractorJob>> listOwned() async => List.unmodifiable(_jobs);
+
+  @override
+  Future<ContractorJobsPage> listOwnedPage({String? beforeId}) async =>
+      ContractorJobsPage(await listOwned());
+
+  @override
+  Future<ContractorJob> getJob(String jobId) async =>
+      _jobs.where((job) => job.id == jobId).firstOrNull ??
+      (throw const ContractorFailure('Job could not be found.'));
 
   ContractorJob? findByCode(String code) =>
       _jobs.where((job) => job.joinCode == code).firstOrNull;

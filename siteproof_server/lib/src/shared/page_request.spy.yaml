@@ -1,0 +1,4 @@
+class: PageRequest
+fields:
+  beforeId: int?
+  limit: int?

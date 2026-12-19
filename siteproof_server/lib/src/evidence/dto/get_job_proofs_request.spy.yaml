@@ -1,0 +1,5 @@
+class: GetJobProofsRequest
+fields:
+  jobId: int
+  status: ProofStatus?
+  page: PageRequest?

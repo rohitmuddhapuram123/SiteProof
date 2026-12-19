@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'contractor_evidence_screen.dart';
+import 'contractor_repository.dart';
 import 'contractor_state.dart';
 import 'contractor_ui.dart';
 
@@ -14,7 +15,41 @@ class ContractorJobScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final job = ref.watch(contractorJobProvider(jobId));
+    final isDemo = ref.watch(contractorRepositoryProvider).isDemo;
+    final refresh = isDemo
+        ? null
+        : () => ref.invalidate(liveContractorJobProvider(jobId));
+    final live = isDemo ? null : ref.watch(liveContractorJobProvider(jobId));
+    final job = isDemo ? ref.watch(contractorJobProvider(jobId)) : live?.value;
+    if (live?.isLoading ?? false) {
+      return const ContractorPage(
+        title: 'Job details',
+        children: [
+          Center(
+            child: CircularProgressIndicator(semanticsLabel: 'Loading job'),
+          ),
+        ],
+      );
+    }
+    if (live?.hasError ?? false) {
+      final error = live!.error;
+      return ContractorPage(
+        title: 'Job details',
+        children: [
+          PageMessage(
+            icon: Icons.error_outline,
+            title: 'Could not load job',
+            message: error is ContractorFailure
+                ? error.message
+                : 'Please try again.',
+            action: OutlinedButton(
+              onPressed: refresh,
+              child: const Text('Retry'),
+            ),
+          ),
+        ],
+      );
+    }
     if (job == null) {
       return const ContractorPage(
         title: 'Job details',
@@ -23,9 +58,16 @@ class ContractorJobScreen extends ConsumerWidget {
     }
 
     final complete = job.completedItemIds;
-    final isDemo = ref.watch(contractorRepositoryProvider).isDemo;
     return ContractorPage(
       title: 'Job details',
+      actions: [
+        if (refresh != null)
+          IconButton(
+            tooltip: 'Refresh job details',
+            onPressed: refresh,
+            icon: const Icon(Icons.refresh),
+          ),
+      ],
       children: [
         Panel(
           child: Column(
@@ -131,18 +173,32 @@ class ContractorJobScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 16),
-        Align(
-          alignment: Alignment.centerRight,
-          child: FilledButton.icon(
-            onPressed: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(
-                builder: (_) => ContractorEvidenceGallery(jobId: job.id),
+        if (isDemo)
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.icon(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => ContractorEvidenceGallery(jobId: job.id),
+                ),
               ),
+              icon: const Icon(Icons.photo_library_outlined),
+              label: const Text('View evidence'),
             ),
-            icon: const Icon(Icons.photo_library_outlined),
-            label: const Text('View evidence'),
+          )
+        else
+          Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Heading('Evidence'),
+                MutedText('${job.pendingCount} pending reviews'),
+                const MutedText(
+                  'Evidence upload and review are coming in the next backend phase.',
+                ),
+              ],
+            ),
           ),
-        ),
       ],
     );
   }

@@ -1,0 +1,5 @@
+class: UploadTicket
+fields:
+  uploadId: UuidValue
+  uploadDescription: String
+  expiresAt: DateTime
