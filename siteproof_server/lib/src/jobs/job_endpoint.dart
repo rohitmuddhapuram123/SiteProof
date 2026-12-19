@@ -2,9 +2,10 @@ import 'dart:math';
 
 import 'package:serverpod/serverpod.dart';
 import 'package:serverpod_auth_idp_server/core.dart'
-    show AuthenticationInfoAuthUserId, DatabaseRateLimiter, RateLimiterConfig;
+    show DatabaseRateLimiter, RateLimiterConfig;
 
 import '../generated/protocol.dart';
+import 'job_access.dart';
 
 final class JobEndpoint extends Endpoint {
   static const _joinCodeAlphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -175,7 +176,7 @@ final class JobEndpoint extends Endpoint {
       );
     }
 
-    if (!await _hasMembership(session, jobId, userId)) {
+    if (!await JobAccess.hasMembership(session, jobId, userId)) {
       try {
         await session.db.transaction((transaction) async {
           await JobMembership.db.insertRow(
@@ -224,11 +225,11 @@ final class JobEndpoint extends Endpoint {
     );
   }
 
-  static UuidValue _authenticatedUserId(Session session) {
-    final userId = session.authenticated?.authUserId;
-    if (userId == null) throw _notFoundOrForbidden();
-    return userId;
-  }
+  static UuidValue _authenticatedUserId(Session session) =>
+      JobAccess.authenticatedUserId(
+        session,
+        unavailableMessage: 'This job is unavailable.',
+      );
 
   static Future<(Job, JobRole)> _requireJobAccess(
     Session session,
@@ -237,26 +238,16 @@ final class JobEndpoint extends Endpoint {
     final userId = _authenticatedUserId(session);
     if (jobId < 1) throw _invalidInput('Use a positive job ID.');
     final job = await Job.db.findById(session, jobId);
-    if (job == null) throw _notFoundOrForbidden();
-    if (job.contractorUserId == userId) return (job, JobRole.contractor);
-    if (await _hasMembership(session, jobId, userId)) {
-      return (job, JobRole.worker);
+    if (job == null) {
+      throw JobAccess.notFoundOrForbidden('This job is unavailable.');
     }
-    throw _notFoundOrForbidden();
-  }
-
-  static Future<bool> _hasMembership(
-    Session session,
-    int jobId,
-    UuidValue userId,
-  ) async {
-    final membership = await JobMembership.db.findFirstRow(
+    final role = await JobAccess.requireRole(
       session,
-      where: (membership) =>
-          membership.jobId.equals(jobId) &
-          membership.workerUserId.equals(userId),
+      job,
+      userId,
+      unavailableMessage: 'This job is unavailable.',
     );
-    return membership != null;
+    return (job, role);
   }
 
   static Future<Job?> _findCreateRequest(
@@ -425,11 +416,6 @@ final class JobEndpoint extends Endpoint {
   static SiteProofException _invalidInput(String message) => SiteProofException(
     code: SiteProofErrorCode.invalidInput,
     message: message,
-  );
-
-  static SiteProofException _notFoundOrForbidden() => SiteProofException(
-    code: SiteProofErrorCode.notFoundOrForbidden,
-    message: 'This job is unavailable.',
   );
 
   static SiteProofException _invalidJoinCode() => SiteProofException(
