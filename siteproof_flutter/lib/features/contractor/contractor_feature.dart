@@ -30,7 +30,8 @@ class _ContractorFeatureState extends State<ContractorFeature> {
       data: contractorTheme(),
       child: ScaffoldMessenger(
         child: NavigatorPopHandler<Object?>(
-          onPopWithResult: (result) => _navigator.currentState?.pop(result),
+          onPopWithResult: (result) =>
+              _navigator.currentState?.maybePop(result),
           child: Navigator(
             key: _navigator,
             onGenerateRoute: (_) => MaterialPageRoute<void>(

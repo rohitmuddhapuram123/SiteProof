@@ -62,8 +62,18 @@ class _ContractorJobFormState extends ConsumerState<ContractorJobForm> {
   }
 
   Future<void> _submit() async {
-    if (_saving || !(_form.currentState?.validate() ?? false)) return;
+    final form = _form.currentState;
+    if (_saving || form == null) return;
     FocusScope.of(context).unfocus();
+    final firstInvalid = form.validateGranularly().firstOrNull;
+    if (firstInvalid != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (firstInvalid.mounted) {
+          Scrollable.ensureVisible(firstInvalid.context, alignment: .15);
+        }
+      });
+      return;
+    }
     final state = ref.read(contractorJobsProvider.notifier);
     setState(() {
       _saving = true;
