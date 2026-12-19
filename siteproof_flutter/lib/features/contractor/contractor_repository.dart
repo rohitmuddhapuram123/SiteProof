@@ -1,0 +1,284 @@
+enum EvidenceReview { pending, approved, rejected }
+
+enum GpsCheck { withinRadius, outsideRadius }
+
+typedef ChecklistItem = ({String id, String title});
+
+class JobDraft {
+  JobDraft({
+    required this.title,
+    required this.description,
+    required this.latitude,
+    required this.longitude,
+    required this.radiusMetres,
+    required Iterable<String> checklistTitles,
+  }) : checklistTitles = List.unmodifiable(checklistTitles);
+
+  final String title;
+  final String description;
+  final double latitude;
+  final double longitude;
+  final double radiusMetres;
+  final List<String> checklistTitles;
+}
+
+class ContractorJob {
+  ContractorJob({
+    required this.id,
+    required this.joinCode,
+    required this.site,
+    required Iterable<ChecklistItem> checklist,
+    Iterable<ContractorEvidence> evidence = const [],
+  }) : checklist = List.unmodifiable(checklist),
+       evidence = List.unmodifiable(evidence);
+
+  final String id;
+  final String joinCode;
+  final JobDraft site;
+  final List<ChecklistItem> checklist;
+  final List<ContractorEvidence> evidence;
+
+  Set<String> get completedItemIds => {
+    for (final submission in evidence)
+      if (submission.review == EvidenceReview.approved) submission.itemId,
+  };
+
+  int get completedCount {
+    final completed = completedItemIds;
+    return checklist.where((item) => completed.contains(item.id)).length;
+  }
+
+  int get pendingCount =>
+      evidence.where((entry) => entry.review == EvidenceReview.pending).length;
+
+  String taskTitle(String itemId) =>
+      checklist.where((item) => item.id == itemId).firstOrNull?.title ??
+      'Checklist item';
+
+  ContractorJob withEvidence(Iterable<ContractorEvidence> next) =>
+      ContractorJob(
+        id: id,
+        joinCode: joinCode,
+        site: site,
+        checklist: checklist,
+        evidence: next,
+      );
+}
+
+class ContractorEvidence {
+  const ContractorEvidence({
+    required this.id,
+    required this.itemId,
+    required this.workerName,
+    required this.submittedAt,
+    required this.distanceMetres,
+    required this.gpsCheck,
+    this.review = EvidenceReview.pending,
+    this.reviewNote,
+    this.photoUri,
+  });
+
+  final String id;
+  final String itemId;
+  final String workerName;
+  final DateTime submittedAt;
+  final double distanceMetres;
+  final GpsCheck gpsCheck;
+  final EvidenceReview review;
+  final String? reviewNote;
+  final Uri? photoUri;
+
+  ContractorEvidence withReview(EvidenceReview decision, String? note) =>
+      ContractorEvidence(
+        id: id,
+        itemId: itemId,
+        workerName: workerName,
+        submittedAt: submittedAt,
+        distanceMetres: distanceMetres,
+        gpsCheck: gpsCheck,
+        review: decision,
+        reviewNote: note,
+        photoUri: photoUri,
+      );
+}
+
+class ContractorFailure implements Exception {
+  const ContractorFailure(this.message);
+  final String message;
+}
+
+abstract interface class ContractorRepository {
+  bool get isDemo;
+
+  Future<List<ContractorJob>> listOwned();
+
+  Future<ContractorJob> createJob(JobDraft draft);
+
+  Future<ContractorJob> reviewEvidence({
+    required String jobId,
+    required String evidenceId,
+    required EvidenceReview decision,
+    String? note,
+  });
+}
+
+class FixtureContractorRepository implements ContractorRepository {
+  FixtureContractorRepository({bool seed = true})
+    : _jobs = seed ? _fixtureJobs() : [];
+
+  final List<ContractorJob> _jobs;
+  int _nextJob = 3;
+
+  @override
+  bool get isDemo => true;
+
+  @override
+  Future<List<ContractorJob>> listOwned() async => List.unmodifiable(_jobs);
+
+  @override
+  Future<ContractorJob> createJob(JobDraft draft) async {
+    if (draft.title.trim().isEmpty ||
+        draft.description.trim().isEmpty ||
+        !draft.latitude.isFinite ||
+        draft.latitude.abs() > 90 ||
+        !draft.longitude.isFinite ||
+        draft.longitude.abs() > 180 ||
+        !draft.radiusMetres.isFinite ||
+        draft.radiusMetres <= 0 ||
+        draft.checklistTitles.isEmpty ||
+        draft.checklistTitles.any((title) => title.trim().isEmpty)) {
+      throw const ContractorFailure('Check the site details and checklist.');
+    }
+
+    final number = _nextJob++;
+    final job = ContractorJob(
+      id: 'demo-$number',
+      joinCode: 'SP${number.toString().padLeft(4, '0')}',
+      site: draft,
+      checklist: [
+        for (final (index, title) in draft.checklistTitles.indexed)
+          (id: '$number-${index + 1}', title: title.trim()),
+      ],
+    );
+    _jobs.insert(0, job);
+    return job;
+  }
+
+  @override
+  Future<ContractorJob> reviewEvidence({
+    required String jobId,
+    required String evidenceId,
+    required EvidenceReview decision,
+    String? note,
+  }) async {
+    final index = _jobs.indexWhere((job) => job.id == jobId);
+    if (index == -1) throw const ContractorFailure('Job could not be found.');
+
+    final job = _jobs[index];
+    final evidence = job.evidence
+        .where((item) => item.id == evidenceId)
+        .firstOrNull;
+    if (evidence == null) {
+      throw const ContractorFailure('Evidence could not be found.');
+    }
+    if (evidence.review != EvidenceReview.pending) {
+      throw const ContractorFailure(
+        'This submission has already been reviewed.',
+      );
+    }
+    final reason = note?.trim();
+    switch (decision) {
+      case EvidenceReview.pending:
+        throw const ContractorFailure('Choose approve or reject.');
+      case EvidenceReview.approved:
+        if (evidence.gpsCheck != GpsCheck.withinRadius) {
+          throw const ContractorFailure(
+            'The submission is outside the site radius.',
+          );
+        }
+      case EvidenceReview.rejected:
+        if (reason == null || reason.isEmpty) {
+          throw const ContractorFailure('Enter a reason for rejection.');
+        }
+    }
+
+    final updated = job.withEvidence([
+      for (final item in job.evidence)
+        item.id == evidenceId ? item.withReview(decision, reason) : item,
+    ]);
+    _jobs[index] = updated;
+    return updated;
+  }
+}
+
+List<ContractorJob> _fixtureJobs() {
+  const firstChecklist = [
+    (id: '1-1', title: 'Photograph the site entrance'),
+    (id: '1-2', title: 'Check perimeter fencing'),
+    (id: '1-3', title: 'Document the material laydown area'),
+  ];
+  const secondChecklist = [
+    (id: '2-1', title: 'Inspect the drainage inlet'),
+    (id: '2-2', title: 'Photograph the service access'),
+  ];
+
+  return [
+    ContractorJob(
+      id: 'demo-1',
+      joinCode: 'SP7K42',
+      site: JobDraft(
+        title: 'Riverside warehouse',
+        description: 'North gate and delivery yard',
+        latitude: 17.4486,
+        longitude: 78.3908,
+        radiusMetres: 100,
+        checklistTitles: firstChecklist.map((item) => item.title),
+      ),
+      checklist: firstChecklist,
+      evidence: [
+        ContractorEvidence(
+          id: 'e-2',
+          itemId: '1-2',
+          workerName: 'Anika Rao',
+          submittedAt: DateTime.utc(2026, 12, 19, 8, 35),
+          distanceMetres: 42,
+          gpsCheck: GpsCheck.withinRadius,
+        ),
+        ContractorEvidence(
+          id: 'e-1',
+          itemId: '1-1',
+          workerName: 'Dev Patel',
+          submittedAt: DateTime.utc(2026, 12, 19, 7, 10),
+          distanceMetres: 18,
+          gpsCheck: GpsCheck.withinRadius,
+          review: EvidenceReview.approved,
+        ),
+      ],
+    ),
+    ContractorJob(
+      id: 'demo-2',
+      joinCode: 'SP3M86',
+      site: JobDraft(
+        title: 'West campus maintenance',
+        description: 'Service lane behind Building C',
+        latitude: 17.4302,
+        longitude: 78.3674,
+        radiusMetres: 75,
+        checklistTitles: secondChecklist.map((item) => item.title),
+      ),
+      checklist: secondChecklist,
+      evidence: [
+        ContractorEvidence(
+          id: 'e-3',
+          itemId: '2-1',
+          workerName: 'Kiran Das',
+          submittedAt: DateTime.utc(2026, 12, 19, 9, 5),
+          distanceMetres: 129,
+          gpsCheck: GpsCheck.outsideRadius,
+          review: EvidenceReview.rejected,
+          reviewNote: 'Retake the photo from inside the site boundary.',
+        ),
+      ],
+    ),
+  ];
+}
