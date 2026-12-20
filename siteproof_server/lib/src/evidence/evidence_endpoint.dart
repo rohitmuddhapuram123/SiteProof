@@ -38,6 +38,26 @@ final class EvidenceEndpoint extends Endpoint {
     }
     final job = await _jobForItem(session, request.checklistItemId);
     await _requireWorker(session, job, workerId);
+    final beforeProofId = request.beforeProofId;
+    if (request.stage == ProofStage.after
+        ? beforeProofId == null || beforeProofId < 1
+        : beforeProofId != null) {
+      throw EvidenceValidation.invalidInput(
+        'An after photo requires a positive before proof ID. '
+        'Leave this ID empty for other photos.',
+      );
+    }
+    if (beforeProofId != null) {
+      await _requireBeforeProof(
+        session,
+        beforeProofId,
+        request.checklistItemId,
+        workerId,
+      );
+      if (await _findByBeforeProof(session, beforeProofId) != null) {
+        throw _pairConflict();
+      }
+    }
     if (!await _uploadLimiter.tryRecordAttempt(session, key: workerId.uuid)) {
       throw SiteProofException(
         code: SiteProofErrorCode.rateLimited,
@@ -57,6 +77,8 @@ final class EvidenceEndpoint extends Endpoint {
       expectedBytes: request.byteCount,
       createdAt: now,
       expiresAt: now.add(_uploadLifetime),
+      stage: request.stage,
+      beforeProofId: beforeProofId,
     );
     final description = await _storageCall(
       () => session.storage.createUploadDescription(
@@ -97,6 +119,18 @@ final class EvidenceEndpoint extends Endpoint {
     final existing = await _findByUpload(session, ticket.id);
     if (existing != null) return _view(session, existing, job.id!);
 
+    final beforeProofId = ticket.beforeProofId;
+    if (beforeProofId != null) {
+      final linked = await _findByBeforeProof(session, beforeProofId);
+      if (linked != null) {
+        // A concurrent request may have saved this ticket after the first lookup.
+        if (linked.uploadId == ticket.id) {
+          return _view(session, linked, job.id!);
+        }
+        throw _pairConflict();
+      }
+    }
+
     if (!receivedAt.isBefore(ticket.expiresAt)) {
       throw SiteProofException(
         code: SiteProofErrorCode.uploadExpired,
@@ -110,29 +144,58 @@ final class EvidenceEndpoint extends Endpoint {
     );
     await _verifyPhoto(session, ticket);
 
+    final candidate = Proof(
+      uploadId: ticket.id,
+      checklistItemId: ticket.checklistItemId,
+      workerUserId: workerId,
+      latitude: request.latitude,
+      longitude: request.longitude,
+      accuracyMeters: request.accuracyMeters,
+      capturedAt: request.capturedAt,
+      locationReadAt: request.locationReadAt,
+      receivedAt: receivedAt,
+      distanceMeters: distance,
+      status: ProofStatus.pending,
+      stage: ticket.stage,
+      beforeProofId: beforeProofId,
+    );
     final Proof proof;
     try {
-      proof = await Proof.db.insertRow(
-        session,
-        Proof(
-          uploadId: ticket.id,
-          checklistItemId: ticket.checklistItemId,
-          workerUserId: workerId,
-          latitude: request.latitude,
-          longitude: request.longitude,
-          accuracyMeters: request.accuracyMeters,
-          capturedAt: request.capturedAt,
-          locationReadAt: request.locationReadAt,
-          receivedAt: receivedAt,
-          distanceMeters: distance,
-          status: ProofStatus.pending,
-        ),
-      );
+      proof = beforeProofId == null
+          ? await Proof.db.insertRow(session, candidate)
+          : await session.db.transaction((transaction) async {
+              final before = await _requireBeforeProof(
+                session,
+                beforeProofId,
+                ticket.checklistItemId,
+                workerId,
+                transaction: transaction,
+              );
+              if (!request.capturedAt.isAfter(before.capturedAt)) {
+                throw SiteProofException(
+                  code: SiteProofErrorCode.gpsTimingInvalid,
+                  message:
+                      'Capture the after photo later than the before photo.',
+                );
+              }
+              return Proof.db.insertRow(
+                session,
+                candidate,
+                transaction: transaction,
+              );
+            });
     } on DatabaseUniqueViolationException catch (error) {
-      if (error.constraintName != 'siteproof_proof_upload_uidx') rethrow;
+      if (error.constraintName != 'siteproof_proof_upload_uidx' &&
+          error.constraintName != 'siteproof_proof_before_uidx') {
+        rethrow;
+      }
       final winner = await _findByUpload(session, ticket.id);
-      if (winner == null) rethrow;
-      return _view(session, winner, job.id!);
+      if (winner != null) return _view(session, winner, job.id!);
+      if (beforeProofId != null &&
+          await _findByBeforeProof(session, beforeProofId) != null) {
+        throw _pairConflict();
+      }
+      rethrow;
     }
     return _view(session, proof, job.id!);
   }
@@ -163,11 +226,17 @@ final class EvidenceEndpoint extends Endpoint {
 
     final itemIds = items.map((item) => item.id!).toSet();
     final requestedStatus = request.status;
+    final includeBefore =
+        request.includeBefore == true && requestedStatus == null;
     final proofs = await Proof.db.find(
       session,
       where: (proof) {
         var filter = proof.checklistItemId.inSet(itemIds);
         if (role == JobRole.worker) filter &= proof.workerUserId.equals(userId);
+        if (!includeBefore) {
+          filter &=
+              proof.stage.equals(null) | proof.stage.equals(ProofStage.after);
+        }
         if (requestedStatus != null) {
           filter &= proof.status.equals(requestedStatus);
         }
@@ -218,6 +287,11 @@ final class EvidenceEndpoint extends Endpoint {
       request.proofId,
       ownerOnly: true,
     );
+    if (proof.stage == ProofStage.before) {
+      throw EvidenceValidation.invalidInput(
+        'Review the after photo for this pair.',
+      );
+    }
     final trimmedNote = request.note?.trim();
     final note = trimmedNote == null || trimmedNote.isEmpty
         ? null
@@ -298,6 +372,43 @@ final class EvidenceEndpoint extends Endpoint {
         session,
         where: (proof) => proof.uploadId.equals(uploadId),
       );
+
+  static Future<Proof?> _findByBeforeProof(
+    Session session,
+    int beforeProofId,
+  ) => Proof.db.findFirstRow(
+    session,
+    where: (proof) => proof.beforeProofId.equals(beforeProofId),
+  );
+
+  static Future<Proof> _requireBeforeProof(
+    Session session,
+    int beforeProofId,
+    int checklistItemId,
+    UuidValue workerId, {
+    Transaction? transaction,
+  }) async {
+    final before = await Proof.db.findById(
+      session,
+      beforeProofId,
+      transaction: transaction,
+    );
+    if (before == null ||
+        before.checklistItemId != checklistItemId ||
+        before.workerUserId != workerId) {
+      throw JobAccess.notFoundOrForbidden();
+    }
+    if (before.stage != ProofStage.before) {
+      throw EvidenceValidation.invalidInput('Select a saved before photo.');
+    }
+    return before;
+  }
+
+  static SiteProofException _pairConflict() => SiteProofException(
+    code: SiteProofErrorCode.requestConflict,
+    message:
+        'This before photo already has an after photo. Refresh proof history.',
+  );
 
   static Future<void> _verifyPhoto(Session session, ProofUpload upload) async {
     await _storageCall(() async {
@@ -413,6 +524,8 @@ final class EvidenceEndpoint extends Endpoint {
           status: proof.status,
           reviewedAt: proof.reviewedAt,
           reviewNote: proof.reviewNote,
+          stage: proof.stage,
+          beforeProofId: proof.beforeProofId,
         ),
     ];
   }

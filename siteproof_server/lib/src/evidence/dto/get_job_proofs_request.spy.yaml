@@ -3,3 +3,4 @@ fields:
   jobId: int
   status: ProofStatus?
   page: PageRequest?
+  includeBefore: bool?

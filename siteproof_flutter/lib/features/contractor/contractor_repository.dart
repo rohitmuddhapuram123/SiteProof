@@ -138,6 +138,7 @@ class ContractorEvidence {
     this.review = EvidenceReview.pending,
     this.reviewNote,
     this.photoUri,
+    this.beforeProofId,
   });
 
   final String id;
@@ -152,6 +153,7 @@ class ContractorEvidence {
   final EvidenceReview review;
   final String? reviewNote;
   final Uri? photoUri;
+  final String? beforeProofId;
 
   ContractorEvidence withReview(EvidenceReview decision, String? note) =>
       ContractorEvidence(
@@ -167,6 +169,7 @@ class ContractorEvidence {
         review: decision,
         reviewNote: note,
         photoUri: photoUri,
+        beforeProofId: beforeProofId,
       );
 }
 

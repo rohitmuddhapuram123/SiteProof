@@ -98,6 +98,94 @@ void main() {
   );
 
   testWidgets(
+    'saves before evidence, recovers it, links after evidence and starts a fresh pair after rejection',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final endpoint = _PairEndpoint();
+      var fixes = 0;
+      var captures = 0;
+      final timestamp = DateTime.utc(2026, 1, 1);
+      final jpeg = image.encodeJpg(image.Image(width: 30, height: 30));
+
+      Future<void> runApp() async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              pairedEvidenceEnabledProvider.overrideWithValue(true),
+              liveWorkerRepositoryProvider.overrideWithValue(_Worker()),
+              liveEvidenceRepositoryProvider.overrideWithValue(
+                ServerpodWorkerEvidenceRepository(endpoint, allowPairing: true),
+              ),
+              evidenceCaptureProvider.overrideWithValue(
+                (_) async => EvidencePhoto(
+                  jpeg: jpeg,
+                  capturedAt: timestamp.add(Duration(seconds: ++captures)),
+                ),
+              ),
+              arrivalLocationProvider.overrideWithValue(
+                (_) async => EvidenceLocation(
+                  latitude: 17,
+                  longitude: 78,
+                  accuracy: 10,
+                  recordedAt: timestamp.add(Duration(seconds: ++fixes)),
+                ),
+              ),
+            ],
+            child: const MaterialApp(home: Scaffold(body: WorkerScreen())),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> tap(String label) async {
+        final control = find.text(label);
+        await tester.ensureVisible(control);
+        await tester.tap(control);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> openTask() async {
+        await tap('Server gate job');
+        await tap("I've reached the destination");
+        await tap('Photograph the gate');
+      }
+
+      await runApp();
+      await openTask();
+      await tap('Capture before photo');
+      await tap('Get current location');
+      await tap('Save before photo');
+      expect(endpoint.tickets.single.stage, api.ProofStage.before);
+      expect(endpoint.tickets.single.beforeProofId, isNull);
+      expect(find.text('Before photo saved · Evidence #20'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await runApp();
+      await openTask();
+      expect(find.text('Before photo saved · Evidence #20'), findsOneWidget);
+      await tap('Capture after photo');
+      await tap('Get current location');
+      await tap('Submit after photo');
+      expect(endpoint.tickets.last.stage, api.ProofStage.after);
+      expect(endpoint.tickets.last.beforeProofId, 20);
+      expect(
+        endpoint.submissions.map((proof) => proof.locationReadAt).toSet(),
+        hasLength(2),
+      );
+      expect(find.textContaining('Evidence #21 · pending'), findsOneWidget);
+
+      endpoint.proofs.last.status = api.ProofStatus.rejected;
+      await tester.pumpWidget(const SizedBox.shrink());
+      await runApp();
+      await openTask();
+      expect(find.text('Capture before photo'), findsOneWidget);
+      expect(find.text('Capture after photo'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'refreshes approved checklist progress and updates the job list',
     (tester) async {
       final worker = _Worker();
@@ -149,6 +237,60 @@ void main() {
       expect(endpoint.photoIds, [12, 12]);
     },
   );
+}
+
+class _PairEndpoint implements api.EndpointEvidence {
+  final tickets = <api.PrepareUploadRequest>[];
+  final submissions = <api.SubmitProofRequest>[];
+  final proofs = <api.ProofView>[];
+
+  @override
+  Future<api.ProofPage> getJobProofs(api.GetJobProofsRequest request) async {
+    expect(request.includeBefore, isTrue);
+    return api.ProofPage(items: proofs.reversed.toList());
+  }
+
+  @override
+  Future<api.UploadTicket> prepareUpload(
+    api.PrepareUploadRequest request,
+  ) async {
+    expect(request.byteCount, greaterThan(0));
+    expect(request.contentType, 'image/jpeg');
+    tickets.add(request);
+    return api.UploadTicket(
+      uploadId: const api.Uuid().v4obj(),
+      uploadDescription: 'Widget test does not send a file',
+      expiresAt: DateTime.utc(2026, 1, 2),
+    );
+  }
+
+  @override
+  Future<api.ProofView> submitProof(api.SubmitProofRequest request) async {
+    submissions.add(request);
+    final ticket = tickets.last;
+    final proof = api.ProofView(
+      id: 20 + proofs.length,
+      jobId: 1,
+      checklistItemId: ticket.checklistItemId,
+      workerUserId: const api.Uuid().v4obj(),
+      workerDisplayName: 'Worker',
+      latitude: request.latitude,
+      longitude: request.longitude,
+      accuracyMeters: request.accuracyMeters,
+      capturedAt: request.capturedAt,
+      locationReadAt: request.locationReadAt,
+      receivedAt: request.locationReadAt,
+      distanceMeters: 0,
+      status: api.ProofStatus.pending,
+      stage: ticket.stage,
+      beforeProofId: ticket.beforeProofId,
+    );
+    proofs.add(proof);
+    return proof;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _EvidenceEndpoint implements api.EndpointEvidence {

@@ -229,6 +229,7 @@ class ServerpodContractorRepository
     },
     reviewedAt: proof.reviewedAt,
     reviewNote: proof.reviewNote,
+    beforeProofId: proof.beforeProofId?.toString(),
   );
 
   static ContractorJobSummary _summary(

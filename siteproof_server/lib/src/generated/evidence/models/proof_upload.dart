@@ -16,6 +16,7 @@ import 'package:serverpod/serverpod.dart' as _is;
 import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
     as _iacs;
 import 'package:siteproof_server/src/generated/protocol.dart' as _iwsyr4n7;
+import '../../evidence/dto/proof_stage.dart' as _igbpznb8;
 
 abstract class ProofUpload
     implements _is.TableRow<_is.UuidValue>, _is.ProtocolSerialization {
@@ -29,6 +30,8 @@ abstract class ProofUpload
     required this.expectedBytes,
     required this.createdAt,
     required this.expiresAt,
+    this.stage,
+    this.beforeProofId,
   }) : id = id ?? const _is.Uuid().v4obj();
 
   factory ProofUpload({
@@ -41,6 +44,8 @@ abstract class ProofUpload
     required int expectedBytes,
     required DateTime createdAt,
     required DateTime expiresAt,
+    _igbpznb8.ProofStage? stage,
+    int? beforeProofId,
   }) = _ProofUploadImpl;
 
   factory ProofUpload.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -66,6 +71,12 @@ abstract class ProofUpload
       expiresAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['expiresAt'],
       ),
+      stage: jsonSerialization['stage'] == null
+          ? null
+          : _igbpznb8.ProofStage.fromJson(
+              (jsonSerialization['stage'] as String),
+            ),
+      beforeProofId: jsonSerialization['beforeProofId'] as int?,
     );
   }
 
@@ -92,6 +103,10 @@ abstract class ProofUpload
 
   DateTime expiresAt;
 
+  _igbpznb8.ProofStage? stage;
+
+  int? beforeProofId;
+
   @override
   _is.Table<_is.UuidValue> get table => t;
 
@@ -108,6 +123,8 @@ abstract class ProofUpload
     int? expectedBytes,
     DateTime? createdAt,
     DateTime? expiresAt,
+    _igbpznb8.ProofStage? stage,
+    int? beforeProofId,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -122,6 +139,8 @@ abstract class ProofUpload
       'expectedBytes': expectedBytes,
       'createdAt': createdAt.toJson(),
       'expiresAt': expiresAt.toJson(),
+      if (stage != null) 'stage': stage?.toJson(),
+      if (beforeProofId != null) 'beforeProofId': beforeProofId,
     };
   }
 
@@ -158,6 +177,8 @@ abstract class ProofUpload
   }
 }
 
+class _Undefined {}
+
 class _UndefinedProofUpload$workerUser extends _is.UndefinedSentinel
     implements _iacs.AuthUser {
   const _UndefinedProofUpload$workerUser();
@@ -174,6 +195,8 @@ class _ProofUploadImpl extends ProofUpload {
     required int expectedBytes,
     required DateTime createdAt,
     required DateTime expiresAt,
+    _igbpznb8.ProofStage? stage,
+    int? beforeProofId,
   }) : super._(
          id: id,
          checklistItemId: checklistItemId,
@@ -184,6 +207,8 @@ class _ProofUploadImpl extends ProofUpload {
          expectedBytes: expectedBytes,
          createdAt: createdAt,
          expiresAt: expiresAt,
+         stage: stage,
+         beforeProofId: beforeProofId,
        );
 
   /// Returns a shallow copy of this [ProofUpload]
@@ -200,6 +225,8 @@ class _ProofUploadImpl extends ProofUpload {
     int? expectedBytes,
     DateTime? createdAt,
     DateTime? expiresAt,
+    Object? stage = _Undefined,
+    Object? beforeProofId = _Undefined,
   }) {
     return ProofUpload(
       id: id ?? this.id,
@@ -213,6 +240,8 @@ class _ProofUploadImpl extends ProofUpload {
       expectedBytes: expectedBytes ?? this.expectedBytes,
       createdAt: createdAt ?? this.createdAt,
       expiresAt: expiresAt ?? this.expiresAt,
+      stage: stage is _igbpznb8.ProofStage? ? stage : this.stage,
+      beforeProofId: beforeProofId is int? ? beforeProofId : this.beforeProofId,
     );
   }
 }
@@ -258,6 +287,18 @@ class ProofUploadUpdateTable extends _is.UpdateTable<ProofUploadTable> {
         table.expiresAt,
         value,
       );
+
+  _is.ColumnValue<_igbpznb8.ProofStage, _igbpznb8.ProofStage> stage(
+    _igbpznb8.ProofStage? value,
+  ) => _is.ColumnValue(
+    table.stage,
+    value,
+  );
+
+  _is.ColumnValue<int, int> beforeProofId(int? value) => _is.ColumnValue(
+    table.beforeProofId,
+    value,
+  );
 }
 
 class ProofUploadTable extends _is.Table<_is.UuidValue> {
@@ -292,6 +333,15 @@ class ProofUploadTable extends _is.Table<_is.UuidValue> {
       'expiresAt',
       this,
     );
+    stage = _is.ColumnEnum(
+      'stage',
+      this,
+      _is.EnumSerialization.byName,
+    );
+    beforeProofId = _is.ColumnInt(
+      'beforeProofId',
+      this,
+    );
   }
 
   late final ProofUploadUpdateTable updateTable;
@@ -311,6 +361,10 @@ class ProofUploadTable extends _is.Table<_is.UuidValue> {
   late final _is.ColumnDateTime createdAt;
 
   late final _is.ColumnDateTime expiresAt;
+
+  late final _is.ColumnEnum<_igbpznb8.ProofStage> stage;
+
+  late final _is.ColumnInt beforeProofId;
 
   _iacs.AuthUserTable get workerUser {
     if (_workerUser != null) return _workerUser!;
@@ -335,6 +389,8 @@ class ProofUploadTable extends _is.Table<_is.UuidValue> {
     expectedBytes,
     createdAt,
     expiresAt,
+    stage,
+    beforeProofId,
   ];
 
   @override

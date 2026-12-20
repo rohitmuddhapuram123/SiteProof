@@ -1,6 +1,6 @@
 # SiteProof API contract
 
-**Approved MVP contract.** Backend Phase 1 implements the five job RPCs below against Serverpod 4.2.0. The evidence schema and DTOs are generated in Phase 1. The evidence RPCs are scheduled for Phase 2, with Android compression, GPS accuracy, and upload compatibility pending Mani's confirmation. Flutter uses the existing authenticated `Client`. PostgreSQL holds application records, and Serverpod private file storage holds photo bytes.
+**Approved API contract V2.** The existing job and evidence RPCs run on Serverpod 4.2.0. V2 adds before-and-after evidence with the existing authenticated Flutter client, PostgreSQL records, and Serverpod private photo storage. Sarvani and Mani approved the V2 contract. Android compression, GPS accuracy, and upload compatibility still require physical-device verification.
 
 ## Database schema
 
@@ -11,8 +11,8 @@ Each timestamp is UTC. Application table IDs are server-generated PostgreSQL-bac
 | Job | `id int`, `contractorUserId UuidValue`, `createRequestId UuidValue`, `title String`, `siteDescription String`, `latitude double`, `longitude double`, `radiusMeters int`, `joinCode String`, `createdAt DateTime` | One owner, many checklist items and worker memberships. Unique `joinCode` and unique `(contractorUserId, createRequestId)`. Index owned jobs by owner and ID. |
 | ChecklistItem | `id int`, `jobId int`, `title String`, `position int` | FK to Job. Unique `(jobId, position)`. Positions start at 0. |
 | JobMembership | `id int`, `jobId int`, `workerUserId UuidValue`, `joinedAt DateTime` | FK to Job. Unique `(jobId, workerUserId)`. Index by worker and job for the worker dashboard. |
-| ProofUpload | `id UuidValue`, `checklistItemId int`, `workerUserId UuidValue`, `storagePath String`, `contentType String`, `expectedBytes int`, `createdAt DateTime`, `expiresAt DateTime` | Server-generated random UUID. FK to ChecklistItem. Unique storage path. Index expiry. A ticket can have zero or one Proof. |
-| Proof | `id int`, `uploadId UuidValue`, `checklistItemId int`, `workerUserId UuidValue`, `latitude double`, `longitude double`, `accuracyMeters double`, `capturedAt DateTime`, `locationReadAt DateTime`, `receivedAt DateTime`, `distanceMeters double`, `status ProofStatus`, `reviewedByUserId UuidValue?`, `reviewedAt DateTime?`, `reviewNote String?` | FK to ProofUpload and ChecklistItem. Unique `uploadId`. Copy the item and worker from the ticket on insertion. Index `(checklistItemId, status)` and worker submissions. The associated ticket retains the private storage reference. |
+| ProofUpload | `id UuidValue`, `checklistItemId int`, `workerUserId UuidValue`, `storagePath String`, `contentType String`, `expectedBytes int`, `createdAt DateTime`, `expiresAt DateTime`, `stage ProofStage?`, `beforeProofId int?` | Server-generated random UUID. FK to ChecklistItem. Unique storage path. Index expiry. A ticket can have zero or one Proof. Optional FK from `beforeProofId` to Proof. |
+| Proof | `id int`, `uploadId UuidValue`, `checklistItemId int`, `workerUserId UuidValue`, `latitude double`, `longitude double`, `accuracyMeters double`, `capturedAt DateTime`, `locationReadAt DateTime`, `receivedAt DateTime`, `distanceMeters double`, `status ProofStatus`, `reviewedByUserId UuidValue?`, `reviewedAt DateTime?`, `reviewNote String?`, `stage ProofStage?`, `beforeProofId int?` | FK to ProofUpload and ChecklistItem. Unique `uploadId`. Copy the item and worker from the ticket on insertion. Index `(checklistItemId, status)` and worker submissions. The associated ticket retains the private storage reference. Optional FK from `beforeProofId` to Proof with a unique index that permits multiple null values. |
 
 Derive a proof's job through its checklist item. A signed-in auth account serves as the worker identity, with one membership per joined job. Create the job and checklist in one transaction. Checklist items and site coordinates are fixed after creation so historical GPS checks and progress keep their meaning.
 
@@ -28,7 +28,7 @@ Keep the repository's `EmailOtpIdpBaseEndpoint`, `JwtRefreshEndpoint`, and Flutt
 | Read job details and checklist | Yes. Job details include the join code and the job-wide pending review count. | Yes. Join code is null and the pending review count is zero. | Denied |
 | Prepare or submit a photo | Permitted when acting as a worker on another owner's job | Own uploads only | Denied |
 | List proofs or fetch a photo URL | All proofs in this job | Own proofs in this job | Denied |
-| Review a proof | Pending proofs in this job | Denied | Denied |
+| Review a proof | Pending after and standalone proofs in this job | Denied | Denied |
 
 An account may own one job and work on another. The selected Flutter dashboard is a display preference. Owner and worker authorization comes from the job and membership rows. Require current membership even for a repeat proof submission or a worker's photo URL request.
 
@@ -60,9 +60,9 @@ The method receiver is under `client.job` or `client.evidence`. The server versi
 | `JoinJobRequest` | `code String` |
 | `JobIdRequest` | `jobId int` |
 | `ProofIdRequest` | `proofId int` |
-| `PrepareUploadRequest` | `checklistItemId int`, `contentType String`, `byteCount int` |
+| `PrepareUploadRequest` | `checklistItemId int`, `contentType String`, `byteCount int`, `stage ProofStage?`, `beforeProofId int?` |
 | `SubmitProofRequest` | `uploadId UuidValue`, `latitude double`, `longitude double`, `accuracyMeters double`, `capturedAt DateTime`, `locationReadAt DateTime` |
-| `GetJobProofsRequest` | `jobId int`, `status ProofStatus?`, `page PageRequest?` |
+| `GetJobProofsRequest` | `jobId int`, `status ProofStatus?`, `page PageRequest?`, `includeBefore bool?` |
 | `ReviewProofRequest` | `proofId int`, `decision ReviewDecision`, `note String?` |
 | `PageRequest` | `beforeId int?`, `limit int?` |
 
@@ -77,7 +77,7 @@ The method receiver is under `client.job` or `client.evidence`. The server versi
 | `JobProgress` | `approvedItems int`, `totalItems int`, `percent int` |
 | `JobPage` | `items List<JobSummary>`, `nextBeforeId int?` |
 | `UploadTicket` | `uploadId UuidValue`, `uploadDescription String`, `expiresAt DateTime` |
-| `ProofView` | `id int`, `jobId int`, `checklistItemId int`, `workerUserId UuidValue`, `workerDisplayName String`, `latitude double`, `longitude double`, `accuracyMeters double`, `capturedAt DateTime`, `locationReadAt DateTime`, `receivedAt DateTime`, `distanceMeters double`, `status ProofStatus`, `reviewedAt DateTime?`, `reviewNote String?` |
+| `ProofView` | `id int`, `jobId int`, `checklistItemId int`, `workerUserId UuidValue`, `workerDisplayName String`, `latitude double`, `longitude double`, `accuracyMeters double`, `capturedAt DateTime`, `locationReadAt DateTime`, `receivedAt DateTime`, `distanceMeters double`, `status ProofStatus`, `reviewedAt DateTime?`, `reviewNote String?`, `stage ProofStage?`, `beforeProofId int?` |
 | `ProofPage` | `items List<ProofView>`, `nextBeforeId int?` |
 | `ProofPhotoUrl` | `url Uri`, `expiresAt DateTime` |
 
@@ -108,7 +108,7 @@ The Phase 2 thresholds below are pending Mani's confirmation on the physical And
 1. Mani's Flutter flow captures a photo in the app, obtains a fresh GPS reading, and exports a JPEG with unnecessary metadata removed. The proposed limit is 409,600 bytes (400 KiB). This fits within the repository's 512 KiB request limit with room for overhead when local database storage carries the upload body.
 2. `prepareUpload` checks membership and the checklist item, accepts `image/jpeg` and a positive byte count within the cap, and creates a five-minute ticket bound to the authenticated worker and item. The server chooses a fresh object path such as `proofs/<uploadId>.jpg` in `private`. Call `session.storage.createUploadDescription` with `UploadOptions` for the TTL, exact length, maximum size, JPEG metadata, and `preventOverwrite: true`. Return the opaque description and ticket ID.
 3. Flutter passes the description to Serverpod's `FileUploader` and awaits `upload(stream, byteCount)` or `uploadByteData(bytes)`. A false result can be an ambiguous transfer failure. The client can call `submitProof` to check completion before deciding to retry. If the upload is missing, retry while the ticket is valid. Keep the upload description out of logs and persistent client state.
-4. `submitProof` rechecks access and ticket ownership. If a proof already exists for this ticket, return it before checking expiry or GPS again. For a fresh submission, require an unexpired ticket and valid GPS, verify the upload, check the stored length against the ticket and cap, and inspect the bytes as a JPEG with bounded dimensions. Treat MIME metadata as a declaration. The local database provider's `verifyUpload` can return false after a successful earlier verification. A retry may continue if `statFile` confirms the expected already-verified file and the file still passes validation. Insert the pending proof once via the unique upload constraint. A concurrent loser reads back the existing proof.
+4. `submitProof` rechecks access and ticket ownership. If a proof already exists for this ticket, return it before checking expiry or GPS again. For a fresh submission, require an unexpired ticket and valid GPS, verify the upload, check the stored length against the ticket and cap, and inspect the bytes as a JPEG with bounded dimensions. Treat MIME metadata as a declaration. The local database provider's `verifyUpload` can return false after a successful earlier verification. A retry may continue if `statFile` confirms the expected already-verified file and the file still passes validation. Insert the pending proof once via the unique upload constraint. A same-ticket concurrent loser reads back the existing proof. For after tickets, a different upload that wins the same before proof results in `requestConflict`.
 5. Sign downloads with `session.storage.temporaryDownloadUrl` after checking the proof's owner or current worker membership and matching submitter ID. Proposed TTL is two minutes. Flutter requests another URL on expiry. JWTs, raw storage paths, join codes, signed links, and precise GPS values stay out of application logs. Cloud smoke tests must check photo display and access isolation using separate accounts.
 6. Retain submitted evidence throughout the demo. Expired tickets with no proof and their files can be cleaned up in a bounded maintenance job. Coordinate cleanup and final submission on the same ticket and use a grace period beyond ticket expiry. Delete the ticket only after the blob has been removed or is confirmed missing. Retain consumed tickets as long as their proof uses the storage reference.
 
@@ -116,10 +116,10 @@ The local database provider and the managed Cloud provider use the same client f
 
 ## Review and job progress
 
-- New proofs are `pending`. Only the job owner can change a pending proof to `approved` or `rejected`. Store reviewer identity and UTC review time from the server. Trim notes and limit them to 500 characters. A rejection requires a non-empty reason after trimming. An approval note is optional. Normalize blank approval notes to null.
+- New proofs are `pending`. A before proof stays in that stored state and is excluded from the review queue. Only the job owner can change a pending after or standalone proof to `approved` or `rejected`. Store reviewer identity and UTC review time from the server. Trim notes and limit them to 500 characters. A rejection requires a non-empty reason after trimming. An approval note is optional. Normalize blank approval notes to null.
 - Use an atomic conditional update on the pending state. An exact repeat by the same owner with the same normalized decision and note returns the saved result. A different review of a decided proof returns `proofAlreadyReviewed`. To resubmit after a rejection, use a fresh capture and upload ticket for the same item.
-- Calculate progress across the job from persisted data. An item is complete if at least one of its proofs is approved. Count distinct completed checklist items, divide by total checklist items, multiply by 100, and floor to an integer. A zero-item job reports 0%. Pending, rejected, and duplicate approvals contribute zero additional progress. Worker proof history is private to the submitting worker and the job owner. Shared progress exposes item completion and checklist counts.
-- For contractor summaries, calculate `pendingReviewCount` from all pending proofs across the job's checklist items, independently of proof pagination, cursors, and status filters. Worker summaries always return `0` as a placeholder to preserve the shared `int` field without exposing other workers' submission counts.
+- Calculate progress across the job from persisted data. An item is complete if at least one after or standalone proof is approved. Count distinct completed checklist items, divide by total checklist items, multiply by 100, and floor to an integer. A zero-item job reports 0%. Before, pending, and rejected proofs and duplicate approvals contribute zero additional progress. Worker proof history is private to the submitting worker and the job owner. Shared progress exposes item completion and checklist counts.
+- For contractor summaries, calculate `pendingReviewCount` from all pending after and standalone proofs across the job's checklist items, independently of proof pagination, cursors, and status filters. Worker summaries always return `0` as a placeholder to preserve the shared `int` field without exposing other workers' submission counts.
 
 ## Typed errors
 
@@ -132,7 +132,7 @@ Generate a serializable `SiteProofException` with `code SiteProofErrorCode`, `me
 | `invalidJoinCode` | Recheck the code with the contractor. |
 | `alreadyJobOwner` | Open the job from the contractor dashboard. |
 | `rateLimited` | Wait before retrying. Return the configured window in seconds as a safe upper bound. |
-| `requestConflict` | A create request ID was reused with changed input. |
+| `requestConflict` | A create request ID was reused with changed input, or a different upload has already linked an after proof to this before proof. |
 | `uploadExpired` | Request a fresh ticket and recapture if needed. |
 | `uploadIncomplete` | Check or retry the transfer while the ticket is valid. |
 | `invalidPhoto` | Recapture and export a valid, correctly sized JPEG. |
@@ -142,13 +142,97 @@ Generate a serializable `SiteProofException` with `code SiteProofErrorCode`, `me
 | `gpsTimingInvalid` | Take a fresh photo and GPS reading. Check the device clock if it persists. |
 | `proofAlreadyReviewed` | Refresh the review queue and display the recorded decision. |
 
+## Before-and-after evidence
+
+`ProofStage` serializes by name as `before` or `after`. A null stage and null `beforeProofId` denote standalone evidence. A before proof has no `beforeProofId`. An after proof requires the positive ID of a verified, persisted before proof. The before proof ID identifies the pair. Use separate tickets and private objects for the two photos. A worker can save multiple pairs for the same checklist item. Stage and linkage are immutable once assigned to a ticket or proof.
+
+A saved before proof is displayed as **Before photo saved**. Its stored and wire status is `pending`. It cannot be reviewed directly. Review a pair through the after proof.
+
+After rejection, retain the original pair and its rejection reason in history. Start a new pair with a fresh before photo and a fresh after photo. The fresh before photograph must document the actual condition before corrective work begins. Workers must never recreate the original damaged condition. The original before proof remains linked to the rejected after proof. Standalone resubmission still uses a fresh capture and upload ticket.
+
+### History, pagination, and photo access
+
+- Omitted, null, or false `includeBefore` returns only after and standalone proofs. With `includeBefore: true` and no status filter, include before rows as well. When `status` is supplied, return matching after and standalone proofs only, even if `includeBefore` is true.
+- The job owner can read the job's proofs. A current worker member can read only their own proofs in the job. Apply authorization and stage and status filters before the descending proof ID cursor and page limit. Keep the existing default of 20 and maximum of 50, and reset the cursor when changing filters.
+- Retrieve either image with `getProofPhotoUrl(ProofIdRequest(proofId: id))`. The server rechecks access and the link from that proof to its private object on each call. Each photo has its own two-minute URL. Refresh each expired URL by its proof ID. Keep signed URLs and upload descriptions out of logs and durable frontend state.
+
+### Validation, pairing, and idempotency
+
+#### Ticket preparation and first submission
+
+1. Require login and current worker membership for the requested checklist item's job during both preparation and submission. Resolve worker identity from the authenticated session. Reject other workers' tickets and prevent the job owner from submitting as a worker on their own job.
+2. During preparation, validate the stage and ID combination. For an after ticket, resolve the referenced proof and verify that it belongs to the authenticated worker and the same item and job, has stage `before`, and has no submitted after proof. Recheck these conditions on first submission. A ticket reserves an upload object. Only a saved after proof consumes the before proof.
+3. Issue a separate five-minute upload ticket per image for a server-selected private path, exact JPEG byte count from 1 to 409,600, and overwrite prevention. Keep the worker-level 20-ticket budget per ten minutes. At first submission, verify the upload, stored byte length, and JPEG decoding and dimension limits using the existing storage checks. Keep the local already-verified-file recovery behavior.
+4. Apply the existing GPS, timestamp, and geofence checks independently to each photo. Coordinates must be finite and in range. Horizontal accuracy must be greater than zero and no greater than the smaller of 30 m and the job radius. Require UTC capture and GPS timestamps within five minutes before to 30 seconds after server receipt and within 60 seconds of each other. Accept an unrounded Haversine distance within the configured radius, including the boundary. For after evidence, also require `capturedAt` to be strictly later than the saved before proof's `capturedAt`. The first photo has already passed its own checks and can be paired later while retained. Only the new photo needs a fresh ticket and capture.
+5. Persist the before proof as soon as its upload and capture pass validation. Return its proof ID to the worker without waiting for the after upload. Retain the proof and its consumed ticket and file under the existing evidence retention policy. A failed after upload or submission leaves the before proof available if no after proof has been saved.
+
+#### Retries and concurrent requests
+
+- Authorize the caller and check ticket ownership and current membership before replay. If the same ticket already produced a proof, return the saved proof with its current status before rechecking ticket expiry, capture timing, or whether the pair is already filled. The first accepted submission determines the saved capture and pair metadata. The worker retries an ambiguous result with the same ticket and capture payload.
+- Two submissions using the same ticket can produce only one proof. Two distinct after tickets for one anchor can produce only one linked after proof. On a relevant unique violation, read by `uploadId` first and return the caller's existing proof when found. If another upload won the before-proof link, return `requestConflict`. This ordering also handles a same-ticket race reported against the pair uniqueness constraint.
+- An expired unused ticket requires a fresh ticket and, if needed, a fresh capture. A lost response alone does not require a new ticket. An unused or failed ticket does not create a proof, a completed pair, or a pending review.
+
+#### Typed errors
+
+Reuse `SiteProofException` and the existing `SiteProofErrorCode` values. The evidence-specific mappings below extend the original error table.
+
+| Error | Evidence behavior |
+| --- | --- |
+| Unauthenticated | Serverpod authentication rejects the call. Use the existing sign-in and session handling. |
+| `invalidInput` | Invalid stage and ID combination, non-positive ID, invalid page or file declaration, out-of-range or non-finite coordinates, a same-scope reference to a proof whose stage is not `before`, an attempt to review a before proof, or an invalid review note. |
+| `notFoundOrForbidden` | Missing or inaccessible job, item, proof, or ticket. Use the same safe response for foreign worker, job or item references, missing membership, and unauthorized review or photo access. |
+| `requestConflict` | The before proof already has an after proof from another upload, including a concurrent winner. Refresh history. Same-ticket replays return the saved result. |
+| `rateLimited` | The worker's ticket budget is exhausted. Use `retryAfterSeconds` as in the approved contract. |
+| `uploadExpired` / `uploadIncomplete` | The unused ticket expired, or the file is missing or unverified. For an incomplete upload, check or retry the transfer while valid. |
+| `invalidPhoto` / `storageUnavailable` | Stored size or JPEG content failed validation, or the private storage provider failed. Preserve the approved retry and recapture behavior. |
+| `gpsOutsideRadius` / `gpsAccuracyTooLow` / `gpsTimingInvalid` | The reported fix fails the radius, accuracy, or timing rules. Equal or reversed before and after capture times also return `gpsTimingInvalid`. |
+| `proofAlreadyReviewed` | A decided standalone or after proof received a different review. Exact authorized review replays return the recorded decision. |
+
+Pairing verifies record ownership, matching scope, and reported capture ordering. The existing server checks validate reported GPS and image data. Actual work timing and device authenticity remain outside these checks.
+
+## Migration, client generation, and deployment
+
+1. Add the nullable fields and foreign keys in a new Serverpod migration, with a unique index allowing multiple null `Proof.beforeProofId` values. Keep existing indexes and unique `uploadId`. Leave prior migrations intact. Existing proofs and tickets have a null stage and link, so they remain standalone without a backfill. Preserve all IDs, stored decisions, timestamps, and private objects. Existing approved progress and pending review counts remain the same immediately after migration.
+2. Regenerate server protocol and test bindings and the Serverpod client from the model definitions. Verify older serialized requests with omitted fields and older clients decoding after and standalone responses. Keep standalone submissions available through omitted stage fields. Rehearse upgrading the current schema and initializing a fresh schema.
+3. Apply the additive schema before serving requests that use the new columns. Roll out the stage-aware server, including the list, review, pending count, and progress filters. Keep paired submissions disabled until old server instances have drained and compatibility checks pass.
+4. Enable the updated Contractor and Worker frontends after the stage-aware backend is available everywhere. Verify the private Cloud upload and download flows with approved test accounts. After before rows exist, a backend rollback must keep the stage-aware list, review, and count behavior. Keep the additive schema and evidence intact during rollback.
+
+## Frontend integration examples
+
+### Worker
+
+1. **Save before.** Capture with the live camera, get a fresh GPS fix, and compress to JPEG within 400 KiB. Call `prepareUpload(PrepareUploadRequest(checklistItemId: itemId, contentType: 'image/jpeg', byteCount: bytes.length, stage: ProofStage.before))`. Upload with the returned description using the existing uploader. Submit with the ticket ID, GPS fix, and UTC timestamps. Use the returned `ProofView.id` as the anchor and show **Before photo saved** only after submission succeeds.
+2. **Resume later.** Call `getJobProofs(GetJobProofsRequest(jobId: jobId, includeBefore: true))` for the worker's own history. Read pages newest first. A saved after proof has a later ID than its anchor, so retain its `beforeProofId` when walking pages to identify anchors already used. After a restart, find open before proofs from history. Refresh from the first page when reconciling a pairing conflict.
+3. **Submit after.** Capture a fresh photo and GPS fix. Repeat the upload and submit flow with `stage: ProofStage.after, beforeProofId: savedBefore.id` in `PrepareUploadRequest`. Show the returned after proof as pending. On an ambiguous submission result, retry using the same upload ID and capture payload. For a second independent pair on the item, start with another before capture.
+
+### Contractor
+
+1. **Open the queue.** Call `getJobProofs(GetJobProofsRequest(jobId: jobId, status: ProofStatus.pending))`. Render standalone proofs as single-photo entries. For a paired after proof, show labeled before and after images fetched using `beforeProofId` and the after proof's `id` respectively. Refresh either expired URL separately.
+2. **Review the pair.** Pass the after proof's ID to `reviewProof`. Collect a trimmed non-empty reason for rejection, or optionally a note for approval. Refresh the queue, job summary, and checklist after the decision. A job can have additional pending reviews for an already completed item.
+3. **Inspect history.** Use unfiltered history with `includeBefore: true` to see before-only submissions when needed. Mark these as saved before photos and omit review actions.
+
+## Regression acceptance criteria
+
+| Area | Acceptance criteria |
+| --- | --- |
+| Legacy round trip | Existing client can prepare, submit, list, open, and review standalone evidence after the upgrade. New client decodes omitted fields as null. An outstanding legacy ticket remains usable under its original expiry and validation rules. Existing approved, pending, and rejected rows, decisions, and private links are preserved. |
+| Before persistence and recovery | Successful before submission immediately returns one durable proof, recoverable from authenticated history after a restart or lost response. A failed or expired after attempt leaves the before proof available. Pairing later than the original ticket lifetime works with a fresh after capture. |
+| Pair integrity | Valid after proof links to the correct before anchor. Malformed combinations, missing IDs, cross-worker, cross-job, cross-item, standalone or after anchors, and equal or reversed capture order fail with the specified errors. Multiple independent pairs can be saved for one checklist item. |
+| Authorization and privacy | Anonymous callers are denied. Workers need current membership and may only prepare, submit, replay, list, or open their own evidence. The owner can see both photos and review only eligible proofs in their own job. Other accounts cannot use guessed IDs to distinguish absent and inaccessible evidence. No paths, email addresses used as display names, credentials, signed URLs, or precise GPS values are emitted in application logs. |
+| Upload and capture | For each stage, verify exact size, JPEG and dimension validation, overwrite prevention, incomplete and expired upload handling, GPS bounds, accuracy, radius boundary, UTC freshness, and capture-to-fix timing. Invalid captures or uploads create no proof. Exercise local POST and Cloud signed PUT, plus independent expiry and refresh for both private downloads. |
+| Idempotency and races | Same-ticket replay returns the same proof, including after expiry or a lost response, while membership remains valid. Concurrent submissions for one ticket create only one proof. Different after tickets racing for the same before proof yield one linked row and a typed conflict for the loser. |
+| History and pagination | Default and status-filtered queries omit before proofs. Opt-in unfiltered history includes them, with access and stage filters applied before pagination. A worker can identify open anchors across pages and sees only their own proof history. |
+| Review | Direct before-proof review fails. An authorized after approval with no note succeeds. Rejection requires a non-empty trimmed reason. Exact review replay is stable and conflicting concurrent reviews allow one decision. Verify a rejected pair stays in history and a fresh before and after can be submitted as a new pair. The fresh before photo documents the actual condition before corrective work. |
+| Counts and progress | Before submission changes neither metric. Each pending after or standalone proof contributes one contractor pending review, independent of pagination. Decisions remove the corresponding pending count. Workers receive zero pending count. Several approved pairs or standalone approvals on the same item produce only one completed item. |
+| Migration and rollout | Test an upgrade from the current schema and a fresh database setup. Confirm schema is additive, existing totals and storage references survive, and stage-aware readers are active before before rows can be written. Verify both client versions and a stage-aware rollback path. |
+
 ## Approvals and remaining verification
 
 | Owner | Decision or remaining verification |
 | --- | --- |
 | Rohit | Approved per-job roles, fixed checklists, eight-character join codes valid throughout the demo, and retention of submitted evidence throughout the demo. Orphan upload cleanup remains a Phase 2 decision. |
-| Sarvani | Contractor approval conditions were satisfied in the contract. These cover `siteDescription`, `workerDisplayName`, contractor-only `pendingReviewCount`, and the review, checklist, progress, photo refresh, and typed error behavior specified above. |
-| Mani | Pending confirmation on a physical Android device. Verify JPEG compression within 400 KiB, GPS accuracy and timing at the demo site, and Serverpod upload compatibility with the local and Cloud providers. Confirm permission prompts, retry UX, and capture metadata handling. |
+| Sarvani | Approved V2, including fresh evidence of the actual condition before corrective work after rejection. The original contractor approval conditions were satisfied. These cover `siteDescription`, `workerDisplayName`, contractor-only `pendingReviewCount`, and the review, checklist, progress, photo refresh, and typed error behavior specified above. |
+| Mani | Approved V2. Pending confirmation on a physical Android device. Verify JPEG compression within 400 KiB, GPS accuracy and timing at the demo site, and Serverpod upload compatibility with the local and Cloud providers. Confirm permission prompts, retry UX, and capture metadata handling. |
 | Team | Verify the full demo flow in App Studio and on Serverpod Cloud with distinct contractor, worker, and unauthorized accounts after the evidence RPCs are implemented. |
 
 References: [Serverpod endpoint documentation](https://docs.serverpod.dev/concepts/working-with-endpoints/), [Serverpod 4.x storage API changes](https://docs.serverpod.dev/upgrading/breaking-changes-in-four), [File uploads](https://docs.serverpod.dev/concepts/endpoints-and-apis/file-uploads), [Cloud storage](https://docs.serverpod.dev/cloud/concepts/storage), [Serializable exceptions](https://docs.serverpod.dev/concepts/endpoints-and-apis/error-handling-and-exceptions).

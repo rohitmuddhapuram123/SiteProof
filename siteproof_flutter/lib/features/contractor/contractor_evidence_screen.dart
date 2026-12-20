@@ -416,6 +416,8 @@ class _EvidenceReviewScreenState extends ConsumerState<_EvidenceReviewScreen> {
                 const SizedBox(height: 14),
                 if (isDemo)
                   _EvidencePhoto(evidence: entry, expanded: true)
+                else if (entry.beforeProofId case final beforeId?)
+                  _PairedEvidencePhotos(beforeId: beforeId, afterId: entry.id)
                 else
                   LiveContractorPhoto(evidenceId: entry.id),
               ],
@@ -581,6 +583,43 @@ final _rejectButtonStyle = FilledButton.styleFrom(
   foregroundColor: white,
   side: const BorderSide(color: red),
 );
+
+class _PairedEvidencePhotos extends StatelessWidget {
+  const _PairedEvidencePhotos({required this.beforeId, required this.afterId});
+
+  final String beforeId;
+  final String afterId;
+
+  @override
+  Widget build(BuildContext context) {
+    final before = _photo('Before photo', beforeId);
+    final after = _photo('After photo', afterId);
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.maxWidth < 560
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [before, const SizedBox(height: 12), after],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: before),
+                const SizedBox(width: 12),
+                Expanded(child: after),
+              ],
+            ),
+    );
+  }
+
+  Widget _photo(String label, String proofId) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Heading(label),
+      const SizedBox(height: 8),
+      LiveContractorPhoto(key: ValueKey(proofId), evidenceId: proofId),
+    ],
+  );
+}
 
 class _EvidenceMetadata extends StatelessWidget {
   const _EvidenceMetadata({

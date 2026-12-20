@@ -192,26 +192,45 @@ void verifyWorkerArrival(WorkerSite site, EvidenceLocation location) {
 
 /// Holds a single capture's upload ticket in memory through retries.
 class WorkerUploadAttempt {
+  WorkerUploadAttempt({this.stage, this.beforeProofId});
+
+  final api.ProofStage? stage;
+  final int? beforeProofId;
   api.UploadTicket? _ticket;
 }
 
+final pairedEvidenceEnabledProvider = Provider<bool>(
+  (ref) => const bool.fromEnvironment('SITEPROOF_PAIRED_EVIDENCE'),
+);
+
 final liveEvidenceRepositoryProvider =
     Provider<ServerpodWorkerEvidenceRepository>(
-      (ref) => ServerpodWorkerEvidenceRepository(client.evidence),
+      (ref) => ServerpodWorkerEvidenceRepository(
+        client.evidence,
+        allowPairing: ref.watch(pairedEvidenceEnabledProvider),
+      ),
     );
 
 class ServerpodWorkerEvidenceRepository {
-  const ServerpodWorkerEvidenceRepository(this._evidence);
+  const ServerpodWorkerEvidenceRepository(
+    this._evidence, {
+    this.allowPairing = false,
+  });
 
   final api.EndpointEvidence _evidence;
+  final bool allowPairing;
 
-  Future<List<api.ProofView>> listProofs(String jobId) => _read(() async {
+  Future<List<api.ProofView>> listProofs(
+    String jobId, {
+    bool includeBefore = false,
+  }) => _read(() async {
     final proofs = <api.ProofView>[];
     int? cursor;
     do {
       final page = await _evidence.getJobProofs(
         api.GetJobProofsRequest(
           jobId: int.parse(jobId),
+          includeBefore: includeBefore && allowPairing ? true : null,
           page: api.PageRequest(beforeId: cursor),
         ),
       );
@@ -220,6 +239,38 @@ class ServerpodWorkerEvidenceRepository {
     } while (cursor != null);
     return proofs;
   });
+
+  Future<api.ProofView?> findOpenBeforeProof(
+    String jobId,
+    String itemId,
+  ) async {
+    final proofs = await listProofs(jobId, includeBefore: true);
+    final id = int.parse(itemId);
+    final itemProofs = proofs.where((proof) => proof.checklistItemId == id);
+    final linked = <int>{};
+    DateTime? lastRejection;
+    for (final proof in itemProofs) {
+      if (proof.beforeProofId case final beforeId?) {
+        linked.add(beforeId);
+        if (proof.status == api.ProofStatus.rejected) {
+          final rejectedAt = proof.reviewedAt ?? proof.receivedAt;
+          if (lastRejection == null || rejectedAt.isAfter(lastRejection)) {
+            lastRejection = rejectedAt;
+          }
+        }
+      }
+    }
+    // History is ordered newest first. A rejected pair requires a fresh before photo.
+    return itemProofs
+        .where(
+          (proof) =>
+              proof.stage == api.ProofStage.before &&
+              !linked.contains(proof.id) &&
+              (lastRejection == null ||
+                  proof.capturedAt.isAfter(lastRejection)),
+        )
+        .firstOrNull;
+  }
 
   Future<api.ProofPhotoUrl> getPhoto(int proofId) => _read(
     () => _evidence.getProofPhotoUrl(api.ProofIdRequest(proofId: proofId)),
@@ -243,6 +294,12 @@ class ServerpodWorkerEvidenceRepository {
     EvidencePhoto photo,
     EvidenceLocation location,
   ) async {
+    if (!allowPairing &&
+        (attempt.stage != null || attempt.beforeProofId != null)) {
+      throw const WorkerFailure(
+        'Paired evidence is unavailable in this build.',
+      );
+    }
     final itemId = int.parse(item.id);
     try {
       final previous = attempt._ticket;
@@ -261,6 +318,8 @@ class ServerpodWorkerEvidenceRepository {
               checklistItemId: itemId,
               contentType: 'image/jpeg',
               byteCount: photo.jpeg.lengthInBytes,
+              stage: attempt.stage,
+              beforeProofId: attempt.beforeProofId,
             ),
           );
       attempt._ticket = active;
@@ -277,7 +336,12 @@ class ServerpodWorkerEvidenceRepository {
           error.code == api.SiteProofErrorCode.invalidPhoto) {
         attempt._ticket = null;
       }
-      throw WorkerFailure(error.message);
+      throw WorkerFailure(
+        error.message,
+        refreshEvidence:
+            attempt.stage == api.ProofStage.after &&
+            error.code == api.SiteProofErrorCode.requestConflict,
+      );
     } on api.ServerpodClientUnauthorized {
       throw const WorkerFailure('Your session expired. Sign in again.');
     } on api.ServerpodClientException {

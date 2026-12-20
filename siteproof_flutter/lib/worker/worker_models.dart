@@ -56,7 +56,8 @@ class EvidencePhoto {
 }
 
 class WorkerFailure implements Exception {
-  const WorkerFailure(this.message);
+  const WorkerFailure(this.message, {this.refreshEvidence = false});
 
   final String message;
+  final bool refreshEvidence;
 }

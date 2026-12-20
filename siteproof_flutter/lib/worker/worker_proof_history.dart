@@ -18,8 +18,12 @@ class WorkerProofHistory extends ConsumerStatefulWidget {
 class _WorkerProofHistoryState extends ConsumerState<WorkerProofHistory> {
   late Future<List<api.ProofView>> _proofs = _load();
 
-  Future<List<api.ProofView>> _load() =>
-      ref.read(liveEvidenceRepositoryProvider).listProofs(widget.job.id);
+  Future<List<api.ProofView>> _load() => ref
+      .read(liveEvidenceRepositoryProvider)
+      .listProofs(
+        widget.job.id,
+        includeBefore: ref.read(pairedEvidenceEnabledProvider),
+      );
 
   void _refresh() {
     setState(() {
@@ -65,6 +69,9 @@ class _WorkerProofHistoryState extends ConsumerState<WorkerProofHistory> {
               child: Text('You have no evidence for this job yet.'),
             );
           }
+          final linkedBeforeIds = {
+            for (final proof in proofs) ?proof.beforeProofId,
+          };
           return ListView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: proofs.length,
@@ -73,31 +80,40 @@ class _WorkerProofHistoryState extends ConsumerState<WorkerProofHistory> {
               final title =
                   itemTitles[proof.checklistItemId.toString()] ??
                   'Checklist item';
-              final status = switch (proof.status) {
-                api.ProofStatus.pending => 'Pending review',
-                api.ProofStatus.approved => 'Approved',
-                api.ProofStatus.rejected => 'Rejected',
+              final isBefore = proof.stage == api.ProofStage.before;
+              final status = switch ((proof.stage, proof.status)) {
+                (api.ProofStage.before, _) =>
+                  linkedBeforeIds.contains(proof.id)
+                      ? 'Before photo linked'
+                      : 'Before photo saved',
+                (_, api.ProofStatus.pending) => 'Pending review',
+                (_, api.ProofStatus.approved) => 'Approved',
+                (_, api.ProofStatus.rejected) => 'Rejected',
               };
               return Card(
                 child: ListTile(
-                  leading: switch (proof.status) {
-                    api.ProofStatus.pending => const Icon(
-                      Icons.schedule,
-                      color: Color(0xFF815000),
-                    ),
-                    api.ProofStatus.approved => const Icon(
-                      Icons.check_circle_outline,
-                      color: Color(0xFF16704F),
-                    ),
-                    api.ProofStatus.rejected => const Icon(
-                      Icons.cancel_outlined,
-                      color: Color(0xFFAD352B),
-                    ),
-                  },
+                  leading: isBefore
+                      ? const Icon(Icons.photo_outlined)
+                      : switch (proof.status) {
+                          api.ProofStatus.pending => const Icon(
+                            Icons.schedule,
+                            color: Color(0xFF815000),
+                          ),
+                          api.ProofStatus.approved => const Icon(
+                            Icons.check_circle_outline,
+                            color: Color(0xFF16704F),
+                          ),
+                          api.ProofStatus.rejected => const Icon(
+                            Icons.cancel_outlined,
+                            color: Color(0xFFAD352B),
+                          ),
+                        },
                   title: Text(title),
                   subtitle: Text(
                     [
                       'Evidence #${proof.id} · $status',
+                      if (proof.beforeProofId case final beforeId?)
+                        'After photo · Before evidence #$beforeId',
                       if (proof.reviewNote case final note?
                           when note.isNotEmpty)
                         note,

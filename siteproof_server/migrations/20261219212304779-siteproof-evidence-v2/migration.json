@@ -1,0 +1,142 @@
+{
+  "__className__": "serverpod.DatabaseMigration",
+  "actions": [
+    {
+      "__className__": "serverpod.DatabaseMigrationAction",
+      "type": "alterTable",
+      "alterTable": {
+        "__className__": "serverpod.TableMigration",
+        "name": "siteproof_proof",
+        "schema": "public",
+        "addColumns": [
+          {
+            "__className__": "serverpod.ColumnDefinition",
+            "name": "stage",
+            "fieldName": "stage",
+            "columnType": 0,
+            "isNullable": true,
+            "dartType": "protocol:ProofStage?"
+          },
+          {
+            "__className__": "serverpod.ColumnDefinition",
+            "name": "beforeProofId",
+            "fieldName": "beforeProofId",
+            "columnType": 6,
+            "isNullable": true,
+            "dartType": "int?"
+          }
+        ],
+        "deleteColumns": [],
+        "modifyColumns": [],
+        "addIndexes": [
+          {
+            "__className__": "serverpod.IndexDefinition",
+            "indexName": "siteproof_proof_before_uidx",
+            "elements": [
+              {
+                "__className__": "serverpod.IndexElementDefinition",
+                "type": 0,
+                "definition": "beforeProofId"
+              }
+            ],
+            "type": "btree",
+            "isUnique": true,
+            "isPrimary": false
+          }
+        ],
+        "deleteIndexes": [],
+        "addForeignKeys": [
+          {
+            "__className__": "serverpod.ForeignKeyDefinition",
+            "constraintName": "siteproof_proof_fk_4",
+            "columns": [
+              "beforeProofId"
+            ],
+            "referenceTable": "siteproof_proof",
+            "referenceTableSchema": "public",
+            "referenceColumns": [
+              "id"
+            ],
+            "onUpdate": 3,
+            "onDelete": 3
+          }
+        ],
+        "deleteForeignKeys": [],
+        "warnings": [
+          {
+            "__className__": "serverpod.DatabaseMigrationWarning",
+            "type": "uniqueIndexCreated",
+            "message": "Unique index \"siteproof_proof_before_uidx\" is added to table \"siteproof_proof\". If there are existing rows with duplicate values, this migration will fail.",
+            "table": "siteproof_proof",
+            "columns": [
+              "beforeProofId"
+            ],
+            "destrucive": false
+          }
+        ]
+      }
+    },
+    {
+      "__className__": "serverpod.DatabaseMigrationAction",
+      "type": "alterTable",
+      "alterTable": {
+        "__className__": "serverpod.TableMigration",
+        "name": "siteproof_proof_upload",
+        "schema": "public",
+        "addColumns": [
+          {
+            "__className__": "serverpod.ColumnDefinition",
+            "name": "stage",
+            "fieldName": "stage",
+            "columnType": 0,
+            "isNullable": true,
+            "dartType": "protocol:ProofStage?"
+          },
+          {
+            "__className__": "serverpod.ColumnDefinition",
+            "name": "beforeProofId",
+            "fieldName": "beforeProofId",
+            "columnType": 6,
+            "isNullable": true,
+            "dartType": "int?"
+          }
+        ],
+        "deleteColumns": [],
+        "modifyColumns": [],
+        "addIndexes": [],
+        "deleteIndexes": [],
+        "addForeignKeys": [
+          {
+            "__className__": "serverpod.ForeignKeyDefinition",
+            "constraintName": "siteproof_proof_upload_fk_2",
+            "columns": [
+              "beforeProofId"
+            ],
+            "referenceTable": "siteproof_proof",
+            "referenceTableSchema": "public",
+            "referenceColumns": [
+              "id"
+            ],
+            "onUpdate": 3,
+            "onDelete": 3
+          }
+        ],
+        "deleteForeignKeys": [],
+        "warnings": []
+      }
+    }
+  ],
+  "warnings": [
+    {
+      "__className__": "serverpod.DatabaseMigrationWarning",
+      "type": "uniqueIndexCreated",
+      "message": "Unique index \"siteproof_proof_before_uidx\" is added to table \"siteproof_proof\". If there are existing rows with duplicate values, this migration will fail.",
+      "table": "siteproof_proof",
+      "columns": [
+        "beforeProofId"
+      ],
+      "destrucive": false
+    }
+  ],
+  "migrationApiVersion": 1
+}

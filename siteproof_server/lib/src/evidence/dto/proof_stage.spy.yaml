@@ -1,0 +1,4 @@
+enum: ProofStage
+values:
+  - before
+  - after

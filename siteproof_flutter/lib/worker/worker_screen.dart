@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:siteproof_client/siteproof_client.dart' as api;
 
 import 'capture_screen.dart';
 import 'worker_models.dart';
@@ -299,7 +300,7 @@ class _ChecklistScreenState extends ConsumerState<_ChecklistScreen> {
   void _openItem(ChecklistItem item, WorkerSite site) {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => _EvidenceScreen(site: site, item: item),
+        builder: (_) => _EvidenceScreen(jobId: _job.id, site: site, item: item),
       ),
     );
   }
@@ -417,10 +418,12 @@ class _ChecklistScreenState extends ConsumerState<_ChecklistScreen> {
 
 class _EvidenceScreen extends ConsumerStatefulWidget {
   const _EvidenceScreen({
+    required this.jobId,
     required this.site,
     required this.item,
   });
 
+  final String jobId;
   final WorkerSite site;
   final ChecklistItem item;
 
@@ -429,6 +432,9 @@ class _EvidenceScreen extends ConsumerStatefulWidget {
 }
 
 class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
+  late final bool _pairing = ref.read(pairedEvidenceEnabledProvider);
+  api.ProofView? _before;
+  bool _needsPairRefresh = false;
   EvidencePhoto? _photo;
   WorkerUploadAttempt _upload = WorkerUploadAttempt();
   String? _confirmed;
@@ -436,15 +442,51 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
   bool _busy = false;
   String? _error;
 
-  Future<void> _capture() async {
+  @override
+  void initState() {
+    super.initState();
+    if (_pairing) _loadPair();
+  }
+
+  Future<void> _loadPair() async {
     if (_busy) return;
+    setState(() {
+      _needsPairRefresh = true;
+      _photo = null;
+      _location = null;
+      _confirmed = null;
+    });
+    await _perform(() async {
+      final before = await ref
+          .read(liveEvidenceRepositoryProvider)
+          .findOpenBeforeProof(widget.jobId, widget.item.id);
+      if (!mounted) return;
+      setState(() {
+        _before = before;
+        _needsPairRefresh = false;
+        _confirmed = before == null
+            ? null
+            : 'Before photo saved · Evidence #${before.id}';
+      });
+    }, 'Could not recover saved evidence. Try again.');
+  }
+
+  Future<void> _capture() async {
+    if (_busy || _needsPairRefresh) return;
     await _perform(() async {
       final photo = await ref.read(evidenceCaptureProvider)(context);
       if (!mounted || photo == null) return;
       setState(() {
         _photo = photo;
         _location = null;
-        _upload = WorkerUploadAttempt();
+        _upload = WorkerUploadAttempt(
+          stage: !_pairing
+              ? null
+              : _before == null
+              ? api.ProofStage.before
+              : api.ProofStage.after,
+          beforeProofId: _before?.id,
+        );
         _confirmed = null;
       });
     }, 'Could not open the camera.');
@@ -454,8 +496,11 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
     if (_busy) return;
     setState(() => _location = null);
     await _perform(() async {
-      final location = await ref.read(evidenceLocationProvider)();
+      final location = _pairing
+          ? await ref.read(arrivalLocationProvider)(widget.site.radiusMeters)
+          : await ref.read(evidenceLocationProvider)();
       if (!mounted) return;
+      if (_pairing) verifyWorkerArrival(widget.site, location);
       final maxAccuracy = workerGpsAccuracyLimit(widget.site.radiusMeters);
       if (location.accuracy > maxAccuracy) {
         throw WorkerFailure(
@@ -467,15 +512,21 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
   }
 
   Future<void> _submit(EvidencePhoto photo, EvidenceLocation location) async {
-    if (_busy) return;
+    if (_busy || _needsPairRefresh) return;
     await _perform(() async {
       final proof = await ref
           .read(liveEvidenceRepositoryProvider)
           .submit(_upload, widget.item, photo, location);
       if (!mounted) return;
       setState(() {
-        _confirmed =
-            'Evidence #${proof.id} · ${proof.status.name}. You can capture another photo for this task.';
+        if (proof.stage == api.ProofStage.before) {
+          _before = proof;
+          _confirmed = 'Before photo saved · Evidence #${proof.id}';
+        } else {
+          _before = null;
+          _confirmed =
+              'Evidence #${proof.id} · ${proof.status.name}. You can capture another photo for this task.';
+        }
         _photo = null;
         _location = null;
         _upload = WorkerUploadAttempt();
@@ -491,7 +542,12 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
     try {
       await action();
     } on WorkerFailure catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) {
+        setState(() {
+          _error = error.message;
+          if (error.refreshEvidence) _needsPairRefresh = true;
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _error = fallback);
     } finally {
@@ -513,6 +569,17 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
             Text(widget.item.title, style: theme.textTheme.headlineSmall),
             const SizedBox(height: 16),
             if (_confirmed case final message?) Text(message),
+            if (_pairing && !_needsPairRefresh)
+              Text(
+                _before == null
+                    ? 'Capture the existing condition before work or corrective work starts.'
+                    : 'Capture the after photo when the work is complete.',
+              ),
+            if (_needsPairRefresh && !_busy)
+              OutlinedButton(
+                onPressed: _loadPair,
+                child: const Text('Refresh saved evidence'),
+              ),
             if (photo != null) ...[
               ClipRRect(
                 borderRadius: BorderRadius.circular(16),
@@ -532,13 +599,23 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
               const SizedBox(height: 12),
             ],
             OutlinedButton.icon(
-              onPressed: _busy ? null : _capture,
+              onPressed: _busy || _needsPairRefresh ? null : _capture,
               icon: const Icon(Icons.camera_alt_outlined),
-              label: Text(photo == null ? 'Open camera' : 'Retake photo'),
+              label: Text(
+                photo != null
+                    ? 'Retake photo'
+                    : !_pairing
+                    ? 'Open camera'
+                    : _before == null
+                    ? 'Capture before photo'
+                    : 'Capture after photo',
+              ),
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
-              onPressed: _busy || photo == null ? null : _locate,
+              onPressed: _busy || _needsPairRefresh || photo == null
+                  ? null
+                  : _locate,
               icon: const Icon(Icons.my_location),
               label: Text(
                 location == null ? 'Get current location' : 'Refresh location',
@@ -571,11 +648,21 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
               ),
             const SizedBox(height: 20),
             FilledButton.icon(
-              onPressed: _busy || photo == null || location == null
+              onPressed:
+                  _busy ||
+                      _needsPairRefresh ||
+                      photo == null ||
+                      location == null
                   ? null
                   : () => _submit(photo, location),
               icon: const Icon(Icons.cloud_upload_outlined),
-              label: const Text('Upload evidence'),
+              label: Text(
+                !_pairing
+                    ? 'Upload evidence'
+                    : _before == null
+                    ? 'Save before photo'
+                    : 'Submit after photo',
+              ),
             ),
           ],
         ),

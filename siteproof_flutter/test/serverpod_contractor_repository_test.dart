@@ -378,6 +378,64 @@ void main() {
     expect(find.text('No pending reviews'), findsOneWidget);
     expect(find.text('3 of 3 tasks complete'), findsOneWidget);
   });
+
+  testWidgets(
+    'paired review requests each photo and rejects only the after proof',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      evidence.paired = true;
+      evidence.photoUnavailable = true;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            contractorRepositoryProvider.overrideWithValue(repository),
+          ],
+          child: MaterialApp(
+            theme: contractorTheme(),
+            home: const ContractorFeature(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Future<void> tap(Finder target) async {
+        await tester.ensureVisible(target);
+        await tester.pump();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.text('North gate'));
+      await tap(find.text('View evidence'));
+      await tap(find.text('View submission').first);
+      expect(find.text('Before photo'), findsOneWidget);
+      expect(find.text('After photo'), findsOneWidget);
+      expect(
+        evidence.photos.map((request) => request.proofId),
+        unorderedEquals([34, 35]),
+      );
+      await tap(find.text('Retry photo').first);
+      expect(evidence.photos.last.proofId, 34);
+      await tap(find.text('Reject evidence'));
+      await tap(find.text('Confirm rejection'));
+      expect(evidence.reviews, isEmpty);
+      final field = find.widgetWithText(TextFormField, 'Rejection reason');
+      await tester.ensureVisible(field);
+      await tester.enterText(
+        field,
+        'Photograph the full gate before corrective work.',
+      );
+      await tap(find.text('Confirm rejection'));
+      expect(evidence.reviews.single.proofId, 35);
+      expect(evidence.reviews.single.decision, api.ReviewDecision.reject);
+      expect(
+        evidence.reviews.single.note,
+        'Photograph the full gate before corrective work.',
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
 
 JobDraft _draft({String title = ' North gate ', double radius = 75}) =>
@@ -499,6 +557,7 @@ class _EvidenceEndpoint extends api.EndpointEvidence {
   Object? failure;
   VoidCallback? onReview;
   bool photoUnavailable = false;
+  bool paired = false;
   api.ProofStatus? reviewedStatus;
 
   @override
@@ -568,5 +627,7 @@ class _EvidenceEndpoint extends api.EndpointEvidence {
             ? null
             : _receivedAt.add(const Duration(minutes: 1)),
         reviewNote: note,
+        stage: paired && id == 35 ? api.ProofStage.after : null,
+        beforeProofId: paired && id == 35 ? 34 : null,
       );
 }
