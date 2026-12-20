@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,13 +14,66 @@ import 'package:siteproof/worker/worker_services.dart';
 import 'package:siteproof_client/siteproof_client.dart' as api;
 
 void main() {
+  late final _SiteProofClient server;
+  setUpAll(() => app.client = server = _SiteProofClient());
+
+  for (final size in [const Size(320, 640), const Size(390, 844)]) {
+    testWidgets('email and OTP stay usable with the keyboard at $size', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const ProviderScope(child: MyApp()));
+      await tester.tap(find.text('Sign in with email'));
+      await tester.pumpAndSettle();
+
+      final field = find.byType(EditableText);
+      final send = find.text('Send verification code');
+      await tester.enterText(field, 'contractor@example.comx');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      if (kIsWeb) {
+        // The browser sends the edited value through its text input element.
+        await tester.enterText(field, 'contractor@example.com');
+      } else {
+        await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      }
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(
+        tester.widget<EditableText>(field).controller.text,
+        'contractor@example.com',
+      );
+      await tester.ensureVisible(send);
+      await tester.pumpAndSettle();
+      expect(send.hitTestable(), findsOneWidget);
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+
+      final verify = find.text('Verify & continue');
+      expect(find.text('Enter verification code'), findsOneWidget);
+      await tester.enterText(field, '123');
+      if (kIsWeb) {
+        await tester.enterText(field, '1');
+      } else {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+        await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      }
+      await tester.pumpAndSettle();
+      expect(tester.widget<EditableText>(field).controller.text, '1');
+      await tester.ensureVisible(verify);
+      await tester.pumpAndSettle();
+      expect(verify.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('email OTP signs in and creates accounts before choosing a role', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    final server = _SiteProofClient();
-    app.client = server;
     const selectedSite = SiteLocation(17.123456789, 78.234567891, accuracy: 12);
     String? clipboard;
     Uri? workerDirections;
@@ -87,6 +141,7 @@ void main() {
       await tester.pumpAndSettle();
     }
     await tap('Use current location');
+    await tap('Confirm location');
     expect(find.text('Site location selected'), findsOneWidget);
     expect(find.text('Preview location on Google Maps'), findsOneWidget);
     await tap(

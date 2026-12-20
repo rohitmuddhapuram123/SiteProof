@@ -15,7 +15,7 @@ bool validCoordinates(double latitude, double longitude) =>
     longitude.isFinite &&
     longitude.abs() <= 180;
 
-Future<Position> readFreshLocation({required int maxAccuracy}) async {
+Future<Position> readFreshLocation({int? maxAccuracy}) async {
   final startedAt = DateTime.fromMillisecondsSinceEpoch(
     DateTime.now().millisecondsSinceEpoch,
     isUtc: true,
@@ -44,7 +44,7 @@ Future<Position> readFreshLocation({required int maxAccuracy}) async {
           if (best == null || position.accuracy < best) {
             bestAccuracy = position.accuracy;
           }
-          return position.accuracy <= maxAccuracy;
+          return maxAccuracy == null || position.accuracy <= maxAccuracy;
         })
         .timeout(const Duration(seconds: 20))
         .first;

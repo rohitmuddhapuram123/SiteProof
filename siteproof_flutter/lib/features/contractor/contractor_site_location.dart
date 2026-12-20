@@ -206,8 +206,8 @@ Future<SiteLocation> _readCurrentSiteLocation() async {
         'Allow location access or choose a remote site.',
       );
     }
-    // A selected position must be at least as accurate as the smallest site radius.
-    final position = await readFreshLocation(maxAccuracy: 25);
+    // This fix is a starting point for a pin the contractor explicitly confirms.
+    final position = await readFreshLocation();
     return SiteLocation(
       position.latitude,
       position.longitude,
@@ -259,7 +259,9 @@ class _ContractorSiteLocationFieldState
     });
     try {
       final location = await ref.read(contractorLocationProvider)();
-      if (mounted && widget.enabled && field.mounted) field.didChange(location);
+      if (mounted && widget.enabled && field.mounted) {
+        await _confirmSite(field, location, fromDevice: true);
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -275,10 +277,17 @@ class _ContractorSiteLocationFieldState
     }
   }
 
-  Future<void> _chooseRemoteSite(FormFieldState<SiteLocation> field) async {
+  Future<void> _confirmSite(
+    FormFieldState<SiteLocation> field,
+    SiteLocation? initialLocation, {
+    bool fromDevice = false,
+  }) async {
     final location = await showDialog<SiteLocation>(
       context: context,
-      builder: (_) => _RemoteSiteDialog(initialLocation: field.value),
+      builder: (_) => _RemoteSiteDialog(
+        initialLocation: initialLocation,
+        fromDevice: fromDevice,
+      ),
     );
     if (location == null || !mounted || !widget.enabled || !field.mounted) {
       return;
@@ -329,7 +338,9 @@ class _ContractorSiteLocationFieldState
                 ),
               ),
               OutlinedButton.icon(
-                onPressed: enabled ? () => _chooseRemoteSite(field) : null,
+                onPressed: enabled
+                    ? () => _confirmSite(field, field.value)
+                    : null,
                 icon: const Icon(Icons.add_location_alt_outlined),
                 label: const Text('Choose a remote site'),
               ),
@@ -368,9 +379,10 @@ class _ContractorSiteLocationFieldState
 }
 
 class _RemoteSiteDialog extends StatefulWidget {
-  const _RemoteSiteDialog({this.initialLocation});
+  const _RemoteSiteDialog({this.initialLocation, required this.fromDevice});
 
   final SiteLocation? initialLocation;
+  final bool fromDevice;
 
   @override
   State<_RemoteSiteDialog> createState() => _RemoteSiteDialogState();
@@ -476,19 +488,37 @@ class _RemoteSiteDialogState extends State<_RemoteSiteDialog> {
     if (!await _loadMapsLink() || !mounted || !_form.currentState!.validate()) {
       return null;
     }
-    return _point;
+    final point = _point;
+    final initial = widget.initialLocation;
+    if (point != null &&
+        point.latitude == initial?.latitude &&
+        point.longitude == initial?.longitude) {
+      return initial;
+    }
+    return point;
   }
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Choose a remote site'),
+    title: Text(
+      widget.fromDevice ? 'Confirm site location' : 'Choose a remote site',
+    ),
     scrollable: true,
+    insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     content: Form(
       key: _form,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (widget.fromDevice) ...[
+            if (widget.initialLocation?.accuracy case final accuracy?)
+              Text('Device location estimate · ±${formatMetres(accuracy)}'),
+            const Text(
+              'Preview the pin in Google Maps. If it is off, paste the link or coordinates for the correct pin before confirming.',
+            ),
+            const SizedBox(height: 12),
+          ],
           TextField(
             controller: _mapsLink,
             enabled: !_loadingMapsLink,
@@ -530,10 +560,12 @@ class _RemoteSiteDialogState extends State<_RemoteSiteDialog> {
                   : null,
             ),
           ] else ...[
-            const Text(
-              'Drop a pin in Google Maps, then copy and paste its coordinates.',
-            ),
-            const SizedBox(height: 12),
+            if (!widget.fromDevice) ...[
+              const Text(
+                'Drop a pin in Google Maps, then copy and paste its coordinates.',
+              ),
+              const SizedBox(height: 12),
+            ],
             TextFormField(
               controller: _coordinates,
               onChanged: (_) => _clearMapsLink(),
@@ -561,38 +593,47 @@ class _RemoteSiteDialogState extends State<_RemoteSiteDialog> {
               ),
             ),
           ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: _loadingMapsLink
-                  ? null
-                  : () async {
-                      final point = await _confirmedPoint();
-                      if (point != null && context.mounted) {
-                        await openSiteInMaps(context, point);
-                      }
-                    },
-              child: const Text('Preview location on Google Maps'),
-            ),
-          ),
         ],
       ),
     ),
     actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        onPressed: _loadingMapsLink
-            ? null
-            : () async {
-                final point = await _confirmedPoint();
-                if (point != null && context.mounted) {
-                  Navigator.of(context).pop(point);
-                }
-              },
-        child: const Text('Confirm location'),
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextButton(
+            onPressed: _loadingMapsLink
+                ? null
+                : () async {
+                    final point = await _confirmedPoint();
+                    if (point != null && context.mounted) {
+                      await openSiteInMaps(context, point);
+                    }
+                  },
+            child: const Text('Preview location on Google Maps'),
+          ),
+          OverflowBar(
+            alignment: MainAxisAlignment.end,
+            spacing: 8,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: _loadingMapsLink
+                    ? null
+                    : () async {
+                        final point = await _confirmedPoint();
+                        if (point != null && context.mounted) {
+                          Navigator.of(context).pop(point);
+                        }
+                      },
+                child: const Text('Confirm location'),
+              ),
+            ],
+          ),
+        ],
       ),
     ],
   );

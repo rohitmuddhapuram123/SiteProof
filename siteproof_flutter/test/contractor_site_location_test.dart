@@ -173,16 +173,23 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(geolocator.settings?.accuracy, LocationAccuracy.high);
+    expect(siteKey.currentState?.value, isNull);
+    expect(find.text('Device location estimate · ±50 m'), findsOneWidget);
+    await tester.tap(find.text('Confirm location'));
+    await tester.pumpAndSettle();
     expect(siteKey.currentState?.value?.latitude, 17.5123456789);
     expect(siteKey.currentState?.value?.longitude, 78.456789123);
     expect(find.text('Site location selected'), findsOneWidget);
     expect(find.text('Preview location on Google Maps'), findsOneWidget);
-    expect(find.text('Device location accuracy ±9 m'), findsOneWidget);
+    expect(find.text('Device location accuracy ±50 m'), findsOneWidget);
   });
 
   testWidgets(
-    'poor GPS leaves the site unset until a corrected pin is confirmed',
+    'an approximate fix can be previewed and corrected before it is saved',
     (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 640);
+      addTearDown(tester.view.reset);
       final originalLocation = GeolocatorPlatform.instance;
       final originalLauncher = UrlLauncherPlatform.instance;
       final readings = StreamController<Position>.broadcast();
@@ -202,31 +209,32 @@ void main() {
       await tester.pump();
       readings.add(location.position(17.49, 2000, DateTime.now().toUtc()));
       await tester.pump();
-      await tester.pump(const Duration(seconds: 20));
       await tester.pumpAndSettle();
-      expect(find.textContaining('GPS accuracy is ±2000 m'), findsOneWidget);
-      expect(
-        find.textContaining('preview and confirm the correct pin'),
-        findsOneWidget,
-      );
+      expect(find.text('Device location estimate · ±2000 m'), findsOneWidget);
       expect(siteKey.currentState!.value, isNull);
 
-      await tester.tap(find.text('Choose a remote site'));
-      await tester.pumpAndSettle();
       final input = find.byType(TextFormField);
       final preview = find.text('Preview location on Google Maps');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      await tester.pumpAndSettle();
       await tester.enterText(input, '17.49, 181');
+      await tester.ensureVisible(preview);
+      await tester.pumpAndSettle();
       await tester.tap(preview);
       await tester.pumpAndSettle();
       expect(launcher.urls, isEmpty);
 
       await tester.enterText(input, '17.49, 78.45');
+      await tester.ensureVisible(preview);
+      await tester.pumpAndSettle();
       await tester.tap(preview);
       await tester.pumpAndSettle();
       expect(launcher.urls.last.queryParameters['query'], '17.49,78.45');
       expect(siteKey.currentState!.value, isNull);
 
       await tester.enterText(input, '17.5123456789, 78.456789123');
+      await tester.ensureVisible(preview);
+      await tester.pumpAndSettle();
       await tester.tap(preview);
       await tester.pumpAndSettle();
       expect(
@@ -337,8 +345,7 @@ class _ContractorGeolocator extends GeolocatorPlatform {
     final now = DateTime.now().toUtc();
     yield position(17.49, 5, now.subtract(const Duration(seconds: 3)));
     yield position(double.nan, 5, now);
-    yield position(17.49, 2000, now);
-    yield position(17.5123456789, 9, now);
+    yield position(17.5123456789, 50, now);
   }
 
   Position position(double latitude, double accuracy, DateTime timestamp) =>

@@ -138,18 +138,7 @@ class _RoleCard extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: ListTile(
       minTileHeight: 88,
-      leading: DecoratedBox(
-        decoration: BoxDecoration(
-          color: icon == Icons.engineering_outlined
-              ? const Color(0xFFFFE7BB)
-              : const Color(0xFFE2EBEF),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Icon(icon, color: navy),
-        ),
-      ),
+      leading: Icon(icon, color: navy),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
       subtitle: Text(description),
       trailing: const Icon(Icons.arrow_forward, color: navy),
