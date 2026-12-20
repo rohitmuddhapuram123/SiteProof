@@ -142,6 +142,99 @@ void main() {
       }
 
       test(
+        'browser RPC stores private JPEGs safely and supports retries',
+        () async {
+          final ticket = await prepare(worker, stage: ProofStage.before);
+          final bytes = ByteData.sublistView(jpeg);
+          final hidden = throwsA(
+            _error(SiteProofErrorCode.notFoundOrForbidden),
+          );
+          final invalid = throwsA(_error(SiteProofErrorCode.invalidPhoto));
+          final anonymous = sessionBuilder.copyWith(
+            authentication: AuthenticationOverride.unauthenticated(),
+          );
+          await expectLater(
+            endpoints.evidence.uploadProofPhoto(
+              anonymous,
+              ticket.uploadId,
+              bytes,
+            ),
+            throwsA(isA<ServerpodUnauthenticatedException>()),
+          );
+          await expectLater(
+            endpoints.evidence.uploadProofPhoto(
+              otherWorker,
+              ticket.uploadId,
+              bytes,
+            ),
+            hidden,
+          );
+          await expectLater(
+            endpoints.evidence.uploadProofPhoto(
+              worker,
+              ticket.uploadId,
+              ByteData(jpeg.length),
+            ),
+            invalid,
+          );
+          await expectLater(
+            endpoints.evidence.uploadProofPhoto(
+              worker,
+              ticket.uploadId,
+              ByteData(jpeg.length - 1),
+            ),
+            invalid,
+          );
+          await Future.wait([
+            endpoints.evidence.uploadProofPhoto(worker, ticket.uploadId, bytes),
+            endpoints.evidence.uploadProofPhoto(worker, ticket.uploadId, bytes),
+          ]);
+          final before = await endpoints.evidence.submitProof(
+            worker,
+            submission(ticket),
+          );
+          final afterTicket = await prepare(
+            worker,
+            stage: ProofStage.after,
+            beforeProofId: before.id,
+          );
+          await endpoints.evidence.uploadProofPhoto(
+            worker,
+            afterTicket.uploadId,
+            bytes,
+          );
+          final afterRequest = submission(afterTicket).copyWith(
+            capturedAt: before.capturedAt.add(const Duration(seconds: 1)),
+            locationReadAt: before.capturedAt.add(const Duration(seconds: 1)),
+          );
+          final after = await endpoints.evidence.submitProof(
+            worker,
+            afterRequest,
+          );
+          expect(after.beforeProofId, before.id);
+          final access = await endpoints.evidence.getProofPhotoUrl(
+            owner,
+            ProofIdRequest(proofId: after.id),
+          );
+          final (status, downloaded) = await _http(db, 'GET', access.url);
+          expect(status, 200);
+          expect(downloaded, jpeg);
+          await expectLater(
+            endpoints.evidence.getProofPhotoUrl(
+              outsider,
+              ProofIdRequest(proofId: after.id),
+            ),
+            hidden,
+          );
+          await expire(ticket);
+          await expectLater(
+            endpoints.evidence.uploadProofPhoto(worker, ticket.uploadId, bytes),
+            throwsA(_error(SiteProofErrorCode.uploadExpired)),
+          );
+        },
+      );
+
+      test(
         'when anonymous then all five evidence RPCs require login',
         () async {
           final anonymous = sessionBuilder.copyWith(

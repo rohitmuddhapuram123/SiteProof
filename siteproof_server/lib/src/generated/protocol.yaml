@@ -15,6 +15,7 @@ jwtRefresh:
   - refreshAccessToken:
 evidence:
   - prepareUpload:
+  - uploadProofPhoto:
   - submitProof:
   - getJobProofs:
   - getProofPhotoUrl:

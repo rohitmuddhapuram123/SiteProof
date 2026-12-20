@@ -323,9 +323,16 @@ class ServerpodWorkerEvidenceRepository {
           );
       attempt._ticket = active;
       try {
-        await api.FileUploader(
-          active.uploadDescription,
-        ).uploadByteData(ByteData.sublistView(photo.jpeg));
+        final bytes = ByteData.sublistView(photo.jpeg);
+        if (kIsWeb) {
+          await _evidence.uploadProofPhoto(active.uploadId, bytes);
+        } else {
+          await api.FileUploader(
+            active.uploadDescription,
+          ).uploadByteData(bytes);
+        }
+      } on api.SiteProofException {
+        rethrow;
       } on Exception {
         // The server can still confirm an upload with a lost transfer response.
       }

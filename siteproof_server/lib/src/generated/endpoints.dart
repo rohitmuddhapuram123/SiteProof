@@ -10,6 +10,7 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'dart:typed_data' as _idt;
 import 'package:serverpod/serverpod.dart' as _is;
 import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
     as _iacs;
@@ -398,6 +399,31 @@ class Endpoints extends _is.EndpointDispatch {
                   .prepareUpload(
                     session,
                     params['request'],
+                  ),
+        ),
+        'uploadProofPhoto': _is.MethodConnector(
+          name: 'uploadProofPhoto',
+          params: {
+            'uploadId': _is.ParameterDescription(
+              name: 'uploadId',
+              type: _is.getType<_is.UuidValue>(),
+              nullable: false,
+            ),
+            'jpeg': _is.ParameterDescription(
+              name: 'jpeg',
+              type: _is.getType<_idt.ByteData>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['evidence'] as _ifj15f93.EvidenceEndpoint)
+                  .uploadProofPhoto(
+                    session,
+                    params['uploadId'],
+                    params['jpeg'],
                   ),
         ),
         'submitProof': _is.MethodConnector(

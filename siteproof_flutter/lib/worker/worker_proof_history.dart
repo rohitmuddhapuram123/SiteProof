@@ -158,7 +158,7 @@ class _WorkerProofPhotoState extends ConsumerState<_WorkerProofPhoto> {
     }
     final image = NetworkImage(
       photo.url.toString(),
-      webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+      webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
     );
     if (mounted && generation == _generation) _cachedImage = image;
     return image;

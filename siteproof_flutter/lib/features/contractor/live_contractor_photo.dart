@@ -57,7 +57,7 @@ class _LiveContractorPhotoState extends ConsumerState<LiveContractorPhoto> {
       setState(() {
         _image = NetworkImage(
           access.url.toString(),
-          webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+          webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
         );
         _loading = false;
       });

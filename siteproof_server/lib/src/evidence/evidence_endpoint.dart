@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:serverpod/serverpod.dart';
 import 'package:serverpod_auth_idp_server/core.dart'
     show DatabaseRateLimiter, RateLimiterConfig, UserProfile;
@@ -102,6 +104,66 @@ final class EvidenceEndpoint extends Endpoint {
       uploadDescription: description,
       expiresAt: ticket.expiresAt,
     );
+  }
+
+  /// Browser uploads use the authenticated API instead of a cross-origin PUT.
+  Future<void> uploadProofPhoto(
+    Session session,
+    UuidValue uploadId,
+    ByteData jpeg,
+  ) async {
+    final workerId = JobAccess.authenticatedUserId(session);
+    final ticket = await ProofUpload.db.findById(session, uploadId);
+    if (ticket == null || ticket.workerUserId != workerId) {
+      throw JobAccess.notFoundOrForbidden();
+    }
+    final job = await _jobForItem(session, ticket.checklistItemId);
+    await _requireWorker(session, job, workerId);
+    if (!DateTime.now().toUtc().isBefore(ticket.expiresAt)) {
+      throw SiteProofException(
+        code: SiteProofErrorCode.uploadExpired,
+        message: 'This upload ticket expired. Request a fresh one.',
+      );
+    }
+    if (ticket.contentType != EvidenceValidation.contentType ||
+        jpeg.lengthInBytes != ticket.expectedBytes ||
+        jpeg.lengthInBytes > EvidenceValidation.maxBytes ||
+        !EvidenceValidation.isValidJpeg(jpeg)) {
+      throw _invalidPhoto();
+    }
+
+    await _storageCall(() async {
+      try {
+        await session.storage.storeFile(
+          storageId: _storageId,
+          path: ticket.storagePath,
+          byteData: jpeg,
+          options: const StoreFileOptions(
+            preventOverwrite: true,
+            metadata: FileMetadata(
+              contentType: EvidenceValidation.contentType,
+              cacheControl: 'private, no-store',
+            ),
+          ),
+        );
+      } on CloudStorageFileAlreadyExistsException {
+        // A retry can follow a successful transfer whose response was lost.
+        // Only identical bytes may reuse an existing private object.
+        await _verifyPhoto(session, ticket);
+        final existing = await session.storage.retrieveFile(
+          storageId: _storageId,
+          path: ticket.storagePath,
+        );
+        if (existing.lengthInBytes != jpeg.lengthInBytes) {
+          throw _invalidPhoto();
+        }
+        for (var i = 0; i < jpeg.lengthInBytes; i++) {
+          if (existing.getUint8(i) != jpeg.getUint8(i)) {
+            throw _invalidPhoto();
+          }
+        }
+      }
+    });
   }
 
   Future<ProofView> submitProof(

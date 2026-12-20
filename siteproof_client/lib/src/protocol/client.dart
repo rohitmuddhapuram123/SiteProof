@@ -11,6 +11,7 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _ida;
+import 'dart:typed_data' as _idt;
 import 'package:http/http.dart' as _i85jenna;
 import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart'
     as _iacc;
@@ -397,6 +398,19 @@ class EndpointEvidence extends _isc.EndpointRef {
     'evidence',
     'prepareUpload',
     {'request': request},
+  );
+
+  /// Browser uploads use the authenticated API instead of a cross-origin PUT.
+  _ida.Future<void> uploadProofPhoto(
+    _isc.UuidValue uploadId,
+    _idt.ByteData jpeg,
+  ) => caller.callServerEndpoint<void>(
+    'evidence',
+    'uploadProofPhoto',
+    {
+      'uploadId': uploadId,
+      'jpeg': jpeg,
+    },
   );
 
   _ida.Future<_ixj4mx48.ProofView> submitProof(
