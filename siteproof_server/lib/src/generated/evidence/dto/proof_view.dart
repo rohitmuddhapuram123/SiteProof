@@ -22,13 +22,13 @@ abstract class ProofView
     required this.checklistItemId,
     required this.workerUserId,
     required this.workerDisplayName,
-    required this.latitude,
-    required this.longitude,
-    required this.accuracyMeters,
+    this.latitude,
+    this.longitude,
+    this.accuracyMeters,
     required this.capturedAt,
-    required this.locationReadAt,
+    this.locationReadAt,
     required this.receivedAt,
-    required this.distanceMeters,
+    this.distanceMeters,
     required this.status,
     this.reviewedAt,
     this.reviewNote,
@@ -42,13 +42,13 @@ abstract class ProofView
     required int checklistItemId,
     required _is.UuidValue workerUserId,
     required String workerDisplayName,
-    required double latitude,
-    required double longitude,
-    required double accuracyMeters,
+    double? latitude,
+    double? longitude,
+    double? accuracyMeters,
     required DateTime capturedAt,
-    required DateTime locationReadAt,
+    DateTime? locationReadAt,
     required DateTime receivedAt,
-    required double distanceMeters,
+    double? distanceMeters,
     required _i4tppuuz.ProofStatus status,
     DateTime? reviewedAt,
     String? reviewNote,
@@ -65,19 +65,21 @@ abstract class ProofView
         jsonSerialization['workerUserId'],
       ),
       workerDisplayName: jsonSerialization['workerDisplayName'] as String,
-      latitude: (jsonSerialization['latitude'] as num).toDouble(),
-      longitude: (jsonSerialization['longitude'] as num).toDouble(),
-      accuracyMeters: (jsonSerialization['accuracyMeters'] as num).toDouble(),
+      latitude: (jsonSerialization['latitude'] as num?)?.toDouble(),
+      longitude: (jsonSerialization['longitude'] as num?)?.toDouble(),
+      accuracyMeters: (jsonSerialization['accuracyMeters'] as num?)?.toDouble(),
       capturedAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['capturedAt'],
       ),
-      locationReadAt: _is.DateTimeJsonExtension.fromJson(
-        jsonSerialization['locationReadAt'],
-      ),
+      locationReadAt: jsonSerialization['locationReadAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(
+              jsonSerialization['locationReadAt'],
+            ),
       receivedAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['receivedAt'],
       ),
-      distanceMeters: (jsonSerialization['distanceMeters'] as num).toDouble(),
+      distanceMeters: (jsonSerialization['distanceMeters'] as num?)?.toDouble(),
       status: _i4tppuuz.ProofStatus.fromJson(
         (jsonSerialization['status'] as String),
       ),
@@ -104,19 +106,19 @@ abstract class ProofView
 
   String workerDisplayName;
 
-  double latitude;
+  double? latitude;
 
-  double longitude;
+  double? longitude;
 
-  double accuracyMeters;
+  double? accuracyMeters;
 
   DateTime capturedAt;
 
-  DateTime locationReadAt;
+  DateTime? locationReadAt;
 
   DateTime receivedAt;
 
-  double distanceMeters;
+  double? distanceMeters;
 
   _i4tppuuz.ProofStatus status;
 
@@ -141,7 +143,7 @@ abstract class ProofView
     double? longitude,
     double? accuracyMeters,
     DateTime? capturedAt,
-    DateTime? locationReadAt,
+    DateTime? locationReadAt = const _is.$UndefinedDateTime(),
     DateTime? receivedAt,
     double? distanceMeters,
     _i4tppuuz.ProofStatus? status,
@@ -159,13 +161,13 @@ abstract class ProofView
       'checklistItemId': checklistItemId,
       'workerUserId': workerUserId.toJson(),
       'workerDisplayName': workerDisplayName,
-      'latitude': latitude,
-      'longitude': longitude,
-      'accuracyMeters': accuracyMeters,
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
+      if (accuracyMeters != null) 'accuracyMeters': accuracyMeters,
       'capturedAt': capturedAt.toJson(),
-      'locationReadAt': locationReadAt.toJson(),
+      if (locationReadAt != null) 'locationReadAt': locationReadAt?.toJson(),
       'receivedAt': receivedAt.toJson(),
-      'distanceMeters': distanceMeters,
+      if (distanceMeters != null) 'distanceMeters': distanceMeters,
       'status': status.toJson(),
       if (reviewedAt != null) 'reviewedAt': reviewedAt?.toJson(),
       if (reviewNote != null) 'reviewNote': reviewNote,
@@ -183,13 +185,13 @@ abstract class ProofView
       'checklistItemId': checklistItemId,
       'workerUserId': workerUserId.toJson(),
       'workerDisplayName': workerDisplayName,
-      'latitude': latitude,
-      'longitude': longitude,
-      'accuracyMeters': accuracyMeters,
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
+      if (accuracyMeters != null) 'accuracyMeters': accuracyMeters,
       'capturedAt': capturedAt.toJson(),
-      'locationReadAt': locationReadAt.toJson(),
+      if (locationReadAt != null) 'locationReadAt': locationReadAt?.toJson(),
       'receivedAt': receivedAt.toJson(),
-      'distanceMeters': distanceMeters,
+      if (distanceMeters != null) 'distanceMeters': distanceMeters,
       'status': status.toJson(),
       if (reviewedAt != null) 'reviewedAt': reviewedAt?.toJson(),
       if (reviewNote != null) 'reviewNote': reviewNote,
@@ -213,13 +215,13 @@ class _ProofViewImpl extends ProofView {
     required int checklistItemId,
     required _is.UuidValue workerUserId,
     required String workerDisplayName,
-    required double latitude,
-    required double longitude,
-    required double accuracyMeters,
+    double? latitude,
+    double? longitude,
+    double? accuracyMeters,
     required DateTime capturedAt,
-    required DateTime locationReadAt,
+    DateTime? locationReadAt,
     required DateTime receivedAt,
-    required double distanceMeters,
+    double? distanceMeters,
     required _i4tppuuz.ProofStatus status,
     DateTime? reviewedAt,
     String? reviewNote,
@@ -255,13 +257,13 @@ class _ProofViewImpl extends ProofView {
     int? checklistItemId,
     _is.UuidValue? workerUserId,
     String? workerDisplayName,
-    double? latitude,
-    double? longitude,
-    double? accuracyMeters,
+    Object? latitude = _Undefined,
+    Object? longitude = _Undefined,
+    Object? accuracyMeters = _Undefined,
     DateTime? capturedAt,
-    DateTime? locationReadAt,
+    DateTime? locationReadAt = const _is.$UndefinedDateTime(),
     DateTime? receivedAt,
-    double? distanceMeters,
+    Object? distanceMeters = _Undefined,
     _i4tppuuz.ProofStatus? status,
     DateTime? reviewedAt = const _is.$UndefinedDateTime(),
     Object? reviewNote = _Undefined,
@@ -274,13 +276,19 @@ class _ProofViewImpl extends ProofView {
       checklistItemId: checklistItemId ?? this.checklistItemId,
       workerUserId: workerUserId ?? this.workerUserId,
       workerDisplayName: workerDisplayName ?? this.workerDisplayName,
-      latitude: latitude ?? this.latitude,
-      longitude: longitude ?? this.longitude,
-      accuracyMeters: accuracyMeters ?? this.accuracyMeters,
+      latitude: latitude is double? ? latitude : this.latitude,
+      longitude: longitude is double? ? longitude : this.longitude,
+      accuracyMeters: accuracyMeters is double?
+          ? accuracyMeters
+          : this.accuracyMeters,
       capturedAt: capturedAt ?? this.capturedAt,
-      locationReadAt: locationReadAt ?? this.locationReadAt,
+      locationReadAt: locationReadAt is _is.UndefinedSentinel
+          ? this.locationReadAt
+          : locationReadAt,
       receivedAt: receivedAt ?? this.receivedAt,
-      distanceMeters: distanceMeters ?? this.distanceMeters,
+      distanceMeters: distanceMeters is double?
+          ? distanceMeters
+          : this.distanceMeters,
       status: status ?? this.status,
       reviewedAt: reviewedAt is _is.UndefinedSentinel
           ? this.reviewedAt

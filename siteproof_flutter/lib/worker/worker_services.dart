@@ -292,7 +292,6 @@ class ServerpodWorkerEvidenceRepository {
     WorkerUploadAttempt attempt,
     ChecklistItem item,
     EvidencePhoto photo,
-    EvidenceLocation location,
   ) async {
     if (!allowPairing &&
         (attempt.stage != null || attempt.beforeProofId != null)) {
@@ -305,7 +304,7 @@ class ServerpodWorkerEvidenceRepository {
       final previous = attempt._ticket;
       if (previous != null) {
         try {
-          return await _finish(previous, photo, location);
+          return await _finish(previous, photo);
         } on api.SiteProofException catch (error) {
           if (error.code != api.SiteProofErrorCode.uploadIncomplete) rethrow;
         }
@@ -330,7 +329,7 @@ class ServerpodWorkerEvidenceRepository {
       } on Exception {
         // The server can still confirm an upload with a lost transfer response.
       }
-      return await _finish(active, photo, location);
+      return await _finish(active, photo);
     } on api.SiteProofException catch (error) {
       if (error.code == api.SiteProofErrorCode.uploadExpired ||
           error.code == api.SiteProofErrorCode.invalidPhoto) {
@@ -354,15 +353,10 @@ class ServerpodWorkerEvidenceRepository {
   Future<api.ProofView> _finish(
     api.UploadTicket ticket,
     EvidencePhoto photo,
-    EvidenceLocation location,
   ) => _evidence.submitProof(
     api.SubmitProofRequest(
       uploadId: ticket.uploadId,
-      latitude: location.latitude,
-      longitude: location.longitude,
-      accuracyMeters: location.accuracy,
       capturedAt: photo.capturedAt.toUtc(),
-      locationReadAt: location.recordedAt.toUtc(),
     ),
   );
 }

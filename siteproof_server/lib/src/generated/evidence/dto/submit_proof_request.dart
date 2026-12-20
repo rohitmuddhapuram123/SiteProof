@@ -16,20 +16,20 @@ abstract class SubmitProofRequest
     implements _is.SerializableModel, _is.ProtocolSerialization {
   SubmitProofRequest._({
     required this.uploadId,
-    required this.latitude,
-    required this.longitude,
-    required this.accuracyMeters,
+    this.latitude,
+    this.longitude,
+    this.accuracyMeters,
     required this.capturedAt,
-    required this.locationReadAt,
+    this.locationReadAt,
   });
 
   factory SubmitProofRequest({
     required _is.UuidValue uploadId,
-    required double latitude,
-    required double longitude,
-    required double accuracyMeters,
+    double? latitude,
+    double? longitude,
+    double? accuracyMeters,
     required DateTime capturedAt,
-    required DateTime locationReadAt,
+    DateTime? locationReadAt,
   }) = _SubmitProofRequestImpl;
 
   factory SubmitProofRequest.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -37,29 +37,31 @@ abstract class SubmitProofRequest
       uploadId: _is.UuidValueJsonExtension.fromJson(
         jsonSerialization['uploadId'],
       ),
-      latitude: (jsonSerialization['latitude'] as num).toDouble(),
-      longitude: (jsonSerialization['longitude'] as num).toDouble(),
-      accuracyMeters: (jsonSerialization['accuracyMeters'] as num).toDouble(),
+      latitude: (jsonSerialization['latitude'] as num?)?.toDouble(),
+      longitude: (jsonSerialization['longitude'] as num?)?.toDouble(),
+      accuracyMeters: (jsonSerialization['accuracyMeters'] as num?)?.toDouble(),
       capturedAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['capturedAt'],
       ),
-      locationReadAt: _is.DateTimeJsonExtension.fromJson(
-        jsonSerialization['locationReadAt'],
-      ),
+      locationReadAt: jsonSerialization['locationReadAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(
+              jsonSerialization['locationReadAt'],
+            ),
     );
   }
 
   _is.UuidValue uploadId;
 
-  double latitude;
+  double? latitude;
 
-  double longitude;
+  double? longitude;
 
-  double accuracyMeters;
+  double? accuracyMeters;
 
   DateTime capturedAt;
 
-  DateTime locationReadAt;
+  DateTime? locationReadAt;
 
   /// Returns a shallow copy of this [SubmitProofRequest]
   /// with some or all fields replaced by the given arguments.
@@ -70,18 +72,18 @@ abstract class SubmitProofRequest
     double? longitude,
     double? accuracyMeters,
     DateTime? capturedAt,
-    DateTime? locationReadAt,
+    DateTime? locationReadAt = const _is.$UndefinedDateTime(),
   });
   @override
   Map<String, dynamic> toJson() {
     return {
       '__className__': 'SubmitProofRequest',
       'uploadId': uploadId.toJson(),
-      'latitude': latitude,
-      'longitude': longitude,
-      'accuracyMeters': accuracyMeters,
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
+      if (accuracyMeters != null) 'accuracyMeters': accuracyMeters,
       'capturedAt': capturedAt.toJson(),
-      'locationReadAt': locationReadAt.toJson(),
+      if (locationReadAt != null) 'locationReadAt': locationReadAt?.toJson(),
     };
   }
 
@@ -90,11 +92,11 @@ abstract class SubmitProofRequest
     return {
       '__className__': 'SubmitProofRequest',
       'uploadId': uploadId.toJson(),
-      'latitude': latitude,
-      'longitude': longitude,
-      'accuracyMeters': accuracyMeters,
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
+      if (accuracyMeters != null) 'accuracyMeters': accuracyMeters,
       'capturedAt': capturedAt.toJson(),
-      'locationReadAt': locationReadAt.toJson(),
+      if (locationReadAt != null) 'locationReadAt': locationReadAt?.toJson(),
     };
   }
 
@@ -104,14 +106,16 @@ abstract class SubmitProofRequest
   }
 }
 
+class _Undefined {}
+
 class _SubmitProofRequestImpl extends SubmitProofRequest {
   _SubmitProofRequestImpl({
     required _is.UuidValue uploadId,
-    required double latitude,
-    required double longitude,
-    required double accuracyMeters,
+    double? latitude,
+    double? longitude,
+    double? accuracyMeters,
     required DateTime capturedAt,
-    required DateTime locationReadAt,
+    DateTime? locationReadAt,
   }) : super._(
          uploadId: uploadId,
          latitude: latitude,
@@ -127,19 +131,23 @@ class _SubmitProofRequestImpl extends SubmitProofRequest {
   @override
   SubmitProofRequest copyWith({
     _is.UuidValue? uploadId,
-    double? latitude,
-    double? longitude,
-    double? accuracyMeters,
+    Object? latitude = _Undefined,
+    Object? longitude = _Undefined,
+    Object? accuracyMeters = _Undefined,
     DateTime? capturedAt,
-    DateTime? locationReadAt,
+    DateTime? locationReadAt = const _is.$UndefinedDateTime(),
   }) {
     return SubmitProofRequest(
       uploadId: uploadId ?? this.uploadId,
-      latitude: latitude ?? this.latitude,
-      longitude: longitude ?? this.longitude,
-      accuracyMeters: accuracyMeters ?? this.accuracyMeters,
+      latitude: latitude is double? ? latitude : this.latitude,
+      longitude: longitude is double? ? longitude : this.longitude,
+      accuracyMeters: accuracyMeters is double?
+          ? accuracyMeters
+          : this.accuracyMeters,
       capturedAt: capturedAt ?? this.capturedAt,
-      locationReadAt: locationReadAt ?? this.locationReadAt,
+      locationReadAt: locationReadAt is _is.UndefinedSentinel
+          ? this.locationReadAt
+          : locationReadAt,
     );
   }
 }

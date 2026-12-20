@@ -212,6 +212,23 @@ void main() {
         },
       );
 
+      test('a worker can submit photo evidence without GPS', () async {
+        final ticket = await uploaded(worker);
+        final proof = await endpoints.evidence.submitProof(
+          worker,
+          SubmitProofRequest(
+            uploadId: ticket.uploadId,
+            capturedAt: DateTime.now().toUtc(),
+          ),
+        );
+        expect(proof.status, ProofStatus.pending);
+        expect(proof.latitude, isNull);
+        expect(proof.longitude, isNull);
+        expect(proof.accuracyMeters, isNull);
+        expect(proof.locationReadAt, isNull);
+        expect(proof.distanceMeters, isNull);
+      });
+
       test(
         'when uploading a JPEG then the server accepts it once and signs private reads',
         () async {
@@ -1042,7 +1059,9 @@ void main() {
                 SiteProofErrorCode.gpsAccuracyTooLow,
               ),
               (
-                fix.copyWith(latitude: fix.latitude + 25.001 * degreesPerMeter),
+                fix.copyWith(
+                  latitude: fix.latitude! + 25.001 * degreesPerMeter,
+                ),
                 SiteProofErrorCode.gpsOutsideRadius,
               ),
               (
@@ -1074,7 +1093,7 @@ void main() {
             }
             final withinRadius = await endpoints.evidence.submitProof(
               worker,
-              fix.copyWith(latitude: fix.latitude + 24.999 * degreesPerMeter),
+              fix.copyWith(latitude: fix.latitude! + 24.999 * degreesPerMeter),
             );
             expect(withinRadius.distanceMeters, closeTo(24.999, 0.00001));
           }

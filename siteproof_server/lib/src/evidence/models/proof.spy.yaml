@@ -5,13 +5,13 @@ fields:
   upload: ProofUpload?, relation
   checklistItemId: int, relation(parent=siteproof_checklist_item)
   workerUser: module:serverpod_auth_core:AuthUser?, relation
-  latitude: double
-  longitude: double
-  accuracyMeters: double
+  latitude: double?
+  longitude: double?
+  accuracyMeters: double?
   capturedAt: DateTime
-  locationReadAt: DateTime
+  locationReadAt: DateTime?
   receivedAt: DateTime
-  distanceMeters: double
+  distanceMeters: double?
   status: ProofStatus
   reviewedByUser: module:serverpod_auth_core:AuthUser?, relation(optional)
   reviewedAt: DateTime?

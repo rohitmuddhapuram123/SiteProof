@@ -28,13 +28,13 @@ abstract class Proof implements _is.TableRow<int?>, _is.ProtocolSerialization {
     required this.checklistItemId,
     required this.workerUserId,
     this.workerUser,
-    required this.latitude,
-    required this.longitude,
-    required this.accuracyMeters,
+    this.latitude,
+    this.longitude,
+    this.accuracyMeters,
     required this.capturedAt,
-    required this.locationReadAt,
+    this.locationReadAt,
     required this.receivedAt,
-    required this.distanceMeters,
+    this.distanceMeters,
     required this.status,
     this.reviewedByUserId,
     this.reviewedByUser,
@@ -51,13 +51,13 @@ abstract class Proof implements _is.TableRow<int?>, _is.ProtocolSerialization {
     required int checklistItemId,
     required _is.UuidValue workerUserId,
     _iacs.AuthUser? workerUser,
-    required double latitude,
-    required double longitude,
-    required double accuracyMeters,
+    double? latitude,
+    double? longitude,
+    double? accuracyMeters,
     required DateTime capturedAt,
-    required DateTime locationReadAt,
+    DateTime? locationReadAt,
     required DateTime receivedAt,
-    required double distanceMeters,
+    double? distanceMeters,
     required _i4tppuuz.ProofStatus status,
     _is.UuidValue? reviewedByUserId,
     _iacs.AuthUser? reviewedByUser,
@@ -87,19 +87,21 @@ abstract class Proof implements _is.TableRow<int?>, _is.ProtocolSerialization {
           : _iwsyr4n7.Protocol().deserialize<_iacs.AuthUser>(
               jsonSerialization['workerUser'],
             ),
-      latitude: (jsonSerialization['latitude'] as num).toDouble(),
-      longitude: (jsonSerialization['longitude'] as num).toDouble(),
-      accuracyMeters: (jsonSerialization['accuracyMeters'] as num).toDouble(),
+      latitude: (jsonSerialization['latitude'] as num?)?.toDouble(),
+      longitude: (jsonSerialization['longitude'] as num?)?.toDouble(),
+      accuracyMeters: (jsonSerialization['accuracyMeters'] as num?)?.toDouble(),
       capturedAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['capturedAt'],
       ),
-      locationReadAt: _is.DateTimeJsonExtension.fromJson(
-        jsonSerialization['locationReadAt'],
-      ),
+      locationReadAt: jsonSerialization['locationReadAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(
+              jsonSerialization['locationReadAt'],
+            ),
       receivedAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['receivedAt'],
       ),
-      distanceMeters: (jsonSerialization['distanceMeters'] as num).toDouble(),
+      distanceMeters: (jsonSerialization['distanceMeters'] as num?)?.toDouble(),
       status: _i4tppuuz.ProofStatus.fromJson(
         (jsonSerialization['status'] as String),
       ),
@@ -143,19 +145,19 @@ abstract class Proof implements _is.TableRow<int?>, _is.ProtocolSerialization {
 
   _iacs.AuthUser? workerUser;
 
-  double latitude;
+  double? latitude;
 
-  double longitude;
+  double? longitude;
 
-  double accuracyMeters;
+  double? accuracyMeters;
 
   DateTime capturedAt;
 
-  DateTime locationReadAt;
+  DateTime? locationReadAt;
 
   DateTime receivedAt;
 
-  double distanceMeters;
+  double? distanceMeters;
 
   _i4tppuuz.ProofStatus status;
 
@@ -188,7 +190,7 @@ abstract class Proof implements _is.TableRow<int?>, _is.ProtocolSerialization {
     double? longitude,
     double? accuracyMeters,
     DateTime? capturedAt,
-    DateTime? locationReadAt,
+    DateTime? locationReadAt = const _is.$UndefinedDateTime(),
     DateTime? receivedAt,
     double? distanceMeters,
     _i4tppuuz.ProofStatus? status,
@@ -209,13 +211,13 @@ abstract class Proof implements _is.TableRow<int?>, _is.ProtocolSerialization {
       'checklistItemId': checklistItemId,
       'workerUserId': workerUserId.toJson(),
       if (workerUser != null) 'workerUser': workerUser?.toJson(),
-      'latitude': latitude,
-      'longitude': longitude,
-      'accuracyMeters': accuracyMeters,
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
+      if (accuracyMeters != null) 'accuracyMeters': accuracyMeters,
       'capturedAt': capturedAt.toJson(),
-      'locationReadAt': locationReadAt.toJson(),
+      if (locationReadAt != null) 'locationReadAt': locationReadAt?.toJson(),
       'receivedAt': receivedAt.toJson(),
-      'distanceMeters': distanceMeters,
+      if (distanceMeters != null) 'distanceMeters': distanceMeters,
       'status': status.toJson(),
       if (reviewedByUserId != null)
         'reviewedByUserId': reviewedByUserId?.toJson(),
@@ -288,13 +290,13 @@ class _ProofImpl extends Proof {
     required int checklistItemId,
     required _is.UuidValue workerUserId,
     _iacs.AuthUser? workerUser,
-    required double latitude,
-    required double longitude,
-    required double accuracyMeters,
+    double? latitude,
+    double? longitude,
+    double? accuracyMeters,
     required DateTime capturedAt,
-    required DateTime locationReadAt,
+    DateTime? locationReadAt,
     required DateTime receivedAt,
-    required double distanceMeters,
+    double? distanceMeters,
     required _i4tppuuz.ProofStatus status,
     _is.UuidValue? reviewedByUserId,
     _iacs.AuthUser? reviewedByUser,
@@ -336,13 +338,13 @@ class _ProofImpl extends Proof {
     int? checklistItemId,
     _is.UuidValue? workerUserId,
     _iacs.AuthUser? workerUser = const _UndefinedProof$workerUser(),
-    double? latitude,
-    double? longitude,
-    double? accuracyMeters,
+    Object? latitude = _Undefined,
+    Object? longitude = _Undefined,
+    Object? accuracyMeters = _Undefined,
     DateTime? capturedAt,
-    DateTime? locationReadAt,
+    DateTime? locationReadAt = const _is.$UndefinedDateTime(),
     DateTime? receivedAt,
-    double? distanceMeters,
+    Object? distanceMeters = _Undefined,
     _i4tppuuz.ProofStatus? status,
     _is.UuidValue? reviewedByUserId = const _is.$UndefinedUuidValue(),
     _iacs.AuthUser? reviewedByUser = const _UndefinedProof$workerUser(),
@@ -362,13 +364,19 @@ class _ProofImpl extends Proof {
       workerUser: workerUser is _is.UndefinedSentinel
           ? this.workerUser?.copyWith()
           : workerUser,
-      latitude: latitude ?? this.latitude,
-      longitude: longitude ?? this.longitude,
-      accuracyMeters: accuracyMeters ?? this.accuracyMeters,
+      latitude: latitude is double? ? latitude : this.latitude,
+      longitude: longitude is double? ? longitude : this.longitude,
+      accuracyMeters: accuracyMeters is double?
+          ? accuracyMeters
+          : this.accuracyMeters,
       capturedAt: capturedAt ?? this.capturedAt,
-      locationReadAt: locationReadAt ?? this.locationReadAt,
+      locationReadAt: locationReadAt is _is.UndefinedSentinel
+          ? this.locationReadAt
+          : locationReadAt,
       receivedAt: receivedAt ?? this.receivedAt,
-      distanceMeters: distanceMeters ?? this.distanceMeters,
+      distanceMeters: distanceMeters is double?
+          ? distanceMeters
+          : this.distanceMeters,
       status: status ?? this.status,
       reviewedByUserId: reviewedByUserId is _is.UndefinedSentinel
           ? this.reviewedByUserId
@@ -407,17 +415,17 @@ class ProofUpdateTable extends _is.UpdateTable<ProofTable> {
     value,
   );
 
-  _is.ColumnValue<double, double> latitude(double value) => _is.ColumnValue(
+  _is.ColumnValue<double, double> latitude(double? value) => _is.ColumnValue(
     table.latitude,
     value,
   );
 
-  _is.ColumnValue<double, double> longitude(double value) => _is.ColumnValue(
+  _is.ColumnValue<double, double> longitude(double? value) => _is.ColumnValue(
     table.longitude,
     value,
   );
 
-  _is.ColumnValue<double, double> accuracyMeters(double value) =>
+  _is.ColumnValue<double, double> accuracyMeters(double? value) =>
       _is.ColumnValue(
         table.accuracyMeters,
         value,
@@ -429,7 +437,7 @@ class ProofUpdateTable extends _is.UpdateTable<ProofTable> {
         value,
       );
 
-  _is.ColumnValue<DateTime, DateTime> locationReadAt(DateTime value) =>
+  _is.ColumnValue<DateTime, DateTime> locationReadAt(DateTime? value) =>
       _is.ColumnValue(
         table.locationReadAt,
         value,
@@ -441,7 +449,7 @@ class ProofUpdateTable extends _is.UpdateTable<ProofTable> {
         value,
       );
 
-  _is.ColumnValue<double, double> distanceMeters(double value) =>
+  _is.ColumnValue<double, double> distanceMeters(double? value) =>
       _is.ColumnValue(
         table.distanceMeters,
         value,

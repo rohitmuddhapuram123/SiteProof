@@ -214,14 +214,21 @@ class ServerpodContractorRepository
     workerName: proof.workerDisplayName,
     submittedAt: proof.receivedAt,
     distanceMetres: proof.distanceMeters,
-    // The server only records proofs that pass location validation.
-    gpsCheck: GpsCheck.withinRadius,
-    reportedLocation: (
-      latitude: proof.latitude,
-      longitude: proof.longitude,
-      accuracy: proof.accuracyMeters,
-      recordedAt: proof.locationReadAt,
-    ),
+    gpsCheck: proof.distanceMeters == null
+        ? GpsCheck.unverified
+        : GpsCheck.withinRadius,
+    reportedLocation:
+        proof.latitude != null &&
+            proof.longitude != null &&
+            proof.accuracyMeters != null &&
+            proof.locationReadAt != null
+        ? (
+            latitude: proof.latitude!,
+            longitude: proof.longitude!,
+            accuracy: proof.accuracyMeters!,
+            recordedAt: proof.locationReadAt!,
+          )
+        : null,
     review: switch (proof.status) {
       api.ProofStatus.pending => EvidenceReview.pending,
       api.ProofStatus.approved => EvidenceReview.approved,

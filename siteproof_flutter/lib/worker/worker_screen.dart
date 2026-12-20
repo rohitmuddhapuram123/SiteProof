@@ -218,13 +218,10 @@ class _ChecklistScreen extends ConsumerStatefulWidget {
 class _ChecklistScreenState extends ConsumerState<_ChecklistScreen> {
   late var _job = widget.job;
   bool _refreshing = false;
-  bool _checkingArrival = false;
-  bool _arrived = false;
   String? _refreshError;
-  String? _arrivalError;
 
   Future<void> _refresh() async {
-    if (_refreshing || _checkingArrival) return;
+    if (_refreshing) return;
     setState(() {
       _refreshing = true;
       _refreshError = null;
@@ -233,10 +230,6 @@ class _ChecklistScreenState extends ConsumerState<_ChecklistScreen> {
       final job = await ref.read(liveWorkerRepositoryProvider).getJob(_job.id);
       if (!mounted) return;
       setState(() {
-        if (job.siteLocation != _job.siteLocation) {
-          _arrived = false;
-          _arrivalError = null;
-        }
         _job = job;
       });
       widget.onRefresh(job);
@@ -270,37 +263,10 @@ class _ChecklistScreenState extends ConsumerState<_ChecklistScreen> {
     }
   }
 
-  Future<void> _checkArrival(WorkerSite site) async {
-    if (_checkingArrival || _refreshing) return;
-    setState(() {
-      _checkingArrival = true;
-      _arrived = false;
-      _arrivalError = null;
-    });
-    try {
-      final location = await ref.read(arrivalLocationProvider)(
-        site.radiusMeters,
-      );
-      if (!mounted) return;
-      verifyWorkerArrival(site, location);
-      setState(() => _arrived = true);
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _arrivalError = error is WorkerFailure
-              ? error.message
-              : 'Could not check your location. Try again.';
-        });
-      }
-    } finally {
-      if (mounted) setState(() => _checkingArrival = false);
-    }
-  }
-
-  void _openItem(ChecklistItem item, WorkerSite site) {
+  void _openItem(ChecklistItem item) {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => _EvidenceScreen(jobId: _job.id, site: site, item: item),
+        builder: (_) => _EvidenceScreen(jobId: _job.id, item: item),
       ),
     );
   }
@@ -317,7 +283,7 @@ class _ChecklistScreenState extends ConsumerState<_ChecklistScreen> {
         actions: [
           IconButton(
             tooltip: 'Refresh checklist',
-            onPressed: _refreshing || _checkingArrival ? null : _refresh,
+            onPressed: _refreshing ? null : _refresh,
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -338,31 +304,7 @@ class _ChecklistScreenState extends ConsumerState<_ChecklistScreen> {
                 label: const Text('Get location on Google Maps'),
               ),
             ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.icon(
-                onPressed: _checkingArrival || _refreshing
-                    ? null
-                    : () => _checkArrival(site),
-                icon: const Icon(Icons.my_location),
-                label: Text(
-                  _checkingArrival
-                      ? 'Checking location…'
-                      : "I've reached the destination",
-                ),
-              ),
-            ),
-            if (_arrived)
-              const Text(
-                'Arrival confirmed. Select a task to capture evidence.',
-              ),
-            if (_arrivalError case final message?)
-              Text(message, style: TextStyle(color: theme.colorScheme.error)),
-          ] else
-            const Text(
-              'Site location is unavailable. Refresh the checklist to try again.',
-            ),
+          ],
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
@@ -402,12 +344,10 @@ class _ChecklistScreenState extends ConsumerState<_ChecklistScreen> {
                 ),
                 title: Text(item.title),
                 subtitle: Text(
-                  item.isComplete ? 'Approved' : 'Photo and location required',
+                  item.isComplete ? 'Approved' : 'Photo required',
                 ),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: _arrived && !_refreshing && site != null
-                    ? () => _openItem(item, site)
-                    : null,
+                onTap: !_refreshing ? () => _openItem(item) : null,
               ),
             ),
         ],
@@ -419,12 +359,10 @@ class _ChecklistScreenState extends ConsumerState<_ChecklistScreen> {
 class _EvidenceScreen extends ConsumerStatefulWidget {
   const _EvidenceScreen({
     required this.jobId,
-    required this.site,
     required this.item,
   });
 
   final String jobId;
-  final WorkerSite site;
   final ChecklistItem item;
 
   @override
@@ -438,7 +376,6 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
   EvidencePhoto? _photo;
   WorkerUploadAttempt _upload = WorkerUploadAttempt();
   String? _confirmed;
-  EvidenceLocation? _location;
   bool _busy = false;
   String? _error;
 
@@ -453,7 +390,6 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
     setState(() {
       _needsPairRefresh = true;
       _photo = null;
-      _location = null;
       _confirmed = null;
     });
     await _perform(() async {
@@ -478,7 +414,6 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
       if (!mounted || photo == null) return;
       setState(() {
         _photo = photo;
-        _location = null;
         _upload = WorkerUploadAttempt(
           stage: !_pairing
               ? null
@@ -492,31 +427,12 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
     }, 'Could not open the camera.');
   }
 
-  Future<void> _locate() async {
-    if (_busy) return;
-    setState(() => _location = null);
-    await _perform(() async {
-      final location = _pairing
-          ? await ref.read(arrivalLocationProvider)(widget.site.radiusMeters)
-          : await ref.read(evidenceLocationProvider)();
-      if (!mounted) return;
-      if (_pairing) verifyWorkerArrival(widget.site, location);
-      final maxAccuracy = workerGpsAccuracyLimit(widget.site.radiusMeters);
-      if (location.accuracy > maxAccuracy) {
-        throw WorkerFailure(
-          'GPS accuracy is ±${location.accuracy.ceil()} m. Move to an open area and retry for ±$maxAccuracy m or better.',
-        );
-      }
-      setState(() => _location = location);
-    }, 'Could not obtain a location.');
-  }
-
-  Future<void> _submit(EvidencePhoto photo, EvidenceLocation location) async {
+  Future<void> _submit(EvidencePhoto photo) async {
     if (_busy || _needsPairRefresh) return;
     await _perform(() async {
       final proof = await ref
           .read(liveEvidenceRepositoryProvider)
-          .submit(_upload, widget.item, photo, location);
+          .submit(_upload, widget.item, photo);
       if (!mounted) return;
       setState(() {
         if (proof.stage == api.ProofStage.before) {
@@ -528,7 +444,6 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
               'Evidence #${proof.id} · ${proof.status.name}. You can capture another photo for this task.';
         }
         _photo = null;
-        _location = null;
         _upload = WorkerUploadAttempt();
       });
     }, 'Could not confirm the submission. Retry with the same photo.');
@@ -558,7 +473,6 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
   @override
   Widget build(BuildContext context) {
     final photo = _photo;
-    final location = _location;
     final theme = Theme.of(context);
     return PopScope(
       canPop: !_busy,
@@ -612,28 +526,6 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _busy || _needsPairRefresh || photo == null
-                  ? null
-                  : _locate,
-              icon: const Icon(Icons.my_location),
-              label: Text(
-                location == null ? 'Get current location' : 'Refresh location',
-              ),
-            ),
-            if (location != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  'Location attached · accuracy ±${location.accuracy.ceil()} m',
-                ),
-              ),
-            if (location != null) ...[
-              Text(
-                '${location.latitude.toStringAsFixed(6)}, ${location.longitude.toStringAsFixed(6)}',
-              ),
-              Text('GPS fix ${location.recordedAt.toIso8601String()}'),
-            ],
             if (_busy) ...[
               const SizedBox(height: 12),
               const LinearProgressIndicator(),
@@ -648,13 +540,9 @@ class _EvidenceScreenState extends ConsumerState<_EvidenceScreen> {
               ),
             const SizedBox(height: 20),
             FilledButton.icon(
-              onPressed:
-                  _busy ||
-                      _needsPairRefresh ||
-                      photo == null ||
-                      location == null
+              onPressed: _busy || _needsPairRefresh || photo == null
                   ? null
-                  : () => _submit(photo, location),
+                  : () => _submit(photo),
               icon: const Icon(Icons.cloud_upload_outlined),
               label: Text(
                 !_pairing

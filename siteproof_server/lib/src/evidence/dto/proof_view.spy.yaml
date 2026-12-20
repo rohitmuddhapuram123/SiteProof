@@ -5,13 +5,13 @@ fields:
   checklistItemId: int
   workerUserId: UuidValue
   workerDisplayName: String
-  latitude: double
-  longitude: double
-  accuracyMeters: double
+  latitude: double?
+  longitude: double?
+  accuracyMeters: double?
   capturedAt: DateTime
-  locationReadAt: DateTime
+  locationReadAt: DateTime?
   receivedAt: DateTime
-  distanceMeters: double
+  distanceMeters: double?
   status: ProofStatus
   reviewedAt: DateTime?
   reviewNote: String?

@@ -62,28 +62,18 @@ void main() {
   );
 
   testWidgets(
-    'live worker opens a server checklist and requires a photo and location',
+    'live worker opens a server checklist and requires a photo only',
     (tester) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             liveWorkerRepositoryProvider.overrideWithValue(_Worker()),
-            arrivalLocationProvider.overrideWithValue(
-              (_) async => EvidenceLocation(
-                latitude: 17,
-                longitude: 78,
-                accuracy: 10,
-                recordedAt: DateTime.now().toUtc(),
-              ),
-            ),
           ],
           child: const MaterialApp(home: Scaffold(body: WorkerScreen())),
         ),
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Server gate job'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text("I've reached the destination"));
       await tester.pumpAndSettle();
       final task = find.text('Photograph the gate');
       await tester.ensureVisible(task);
@@ -103,7 +93,6 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(320, 640));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final endpoint = _PairEndpoint();
-      var fixes = 0;
       var captures = 0;
       final timestamp = DateTime.utc(2026, 1, 1);
       final jpeg = image.encodeJpg(image.Image(width: 30, height: 30));
@@ -123,14 +112,6 @@ void main() {
                   capturedAt: timestamp.add(Duration(seconds: ++captures)),
                 ),
               ),
-              arrivalLocationProvider.overrideWithValue(
-                (_) async => EvidenceLocation(
-                  latitude: 17,
-                  longitude: 78,
-                  accuracy: 10,
-                  recordedAt: timestamp.add(Duration(seconds: ++fixes)),
-                ),
-              ),
             ],
             child: const MaterialApp(home: Scaffold(body: WorkerScreen())),
           ),
@@ -147,14 +128,12 @@ void main() {
 
       Future<void> openTask() async {
         await tap('Server gate job');
-        await tap("I've reached the destination");
         await tap('Photograph the gate');
       }
 
       await runApp();
       await openTask();
       await tap('Capture before photo');
-      await tap('Get current location');
       await tap('Save before photo');
       expect(endpoint.tickets.single.stage, api.ProofStage.before);
       expect(endpoint.tickets.single.beforeProofId, isNull);
@@ -165,13 +144,12 @@ void main() {
       await openTask();
       expect(find.text('Before photo saved · Evidence #20'), findsOneWidget);
       await tap('Capture after photo');
-      await tap('Get current location');
       await tap('Submit after photo');
       expect(endpoint.tickets.last.stage, api.ProofStage.after);
       expect(endpoint.tickets.last.beforeProofId, 20);
       expect(
         endpoint.submissions.map((proof) => proof.locationReadAt).toSet(),
-        hasLength(2),
+        equals({null}),
       );
       expect(find.textContaining('Evidence #21 · pending'), findsOneWidget);
 
@@ -279,8 +257,8 @@ class _PairEndpoint implements api.EndpointEvidence {
       accuracyMeters: request.accuracyMeters,
       capturedAt: request.capturedAt,
       locationReadAt: request.locationReadAt,
-      receivedAt: request.locationReadAt,
-      distanceMeters: 0,
+      receivedAt: request.capturedAt,
+      distanceMeters: null,
       status: api.ProofStatus.pending,
       stage: ticket.stage,
       beforeProofId: ticket.beforeProofId,

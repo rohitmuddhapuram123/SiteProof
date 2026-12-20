@@ -35,22 +35,42 @@ abstract final class EvidenceValidation {
     }
   }
 
-  static double validateLocation(
+  static double? validateLocation(
     SubmitProofRequest request,
     Job job,
     DateTime receivedAt,
   ) {
-    if (!request.latitude.isFinite ||
-        request.latitude.abs() > 90 ||
-        !request.longitude.isFinite ||
-        request.longitude.abs() > 180) {
+    final latitude = request.latitude;
+    final longitude = request.longitude;
+    final accuracy = request.accuracyMeters;
+    final located = request.locationReadAt;
+    if (latitude == null &&
+        longitude == null &&
+        accuracy == null &&
+        located == null) {
+      final captured = request.capturedAt;
+      if (!captured.isUtc ||
+          captured.isBefore(receivedAt.subtract(const Duration(minutes: 5))) ||
+          captured.isAfter(receivedAt.add(const Duration(seconds: 30)))) {
+        throw invalidInput('Take a fresh photo and check the device clock.');
+      }
+      return null;
+    }
+    if (latitude == null ||
+        longitude == null ||
+        accuracy == null ||
+        located == null ||
+        !latitude.isFinite ||
+        latitude.abs() > 90 ||
+        !longitude.isFinite ||
+        longitude.abs() > 180) {
       throw invalidInput(
         'Use latitude and longitude within their valid ranges.',
       );
     }
-    if (!request.accuracyMeters.isFinite ||
-        request.accuracyMeters <= 0 ||
-        request.accuracyMeters > min(30, job.radiusMeters)) {
+    if (!accuracy.isFinite ||
+        accuracy <= 0 ||
+        accuracy > min(30, job.radiusMeters)) {
       throw SiteProofException(
         code: SiteProofErrorCode.gpsAccuracyTooLow,
         message: 'Wait for a more accurate GPS fix and recapture.',
@@ -59,7 +79,6 @@ abstract final class EvidenceValidation {
     final earliest = receivedAt.subtract(const Duration(minutes: 5));
     final latest = receivedAt.add(const Duration(seconds: 30));
     final captured = request.capturedAt;
-    final located = request.locationReadAt;
     if (!captured.isUtc ||
         !located.isUtc ||
         captured.isBefore(earliest) ||
@@ -73,14 +92,14 @@ abstract final class EvidenceValidation {
       );
     }
 
-    final latitudeDelta = _radians(request.latitude - job.latitude);
-    final longitudeDelta = _radians(request.longitude - job.longitude);
+    final latitudeDelta = _radians(latitude - job.latitude);
+    final longitudeDelta = _radians(longitude - job.longitude);
     final latitudeTerm = sin(latitudeDelta / 2);
     final longitudeTerm = sin(longitudeDelta / 2);
     final a =
         latitudeTerm * latitudeTerm +
         cos(_radians(job.latitude)) *
-            cos(_radians(request.latitude)) *
+            cos(_radians(latitude)) *
             longitudeTerm *
             longitudeTerm;
     const earthRadiusMeters = 6371008.8;

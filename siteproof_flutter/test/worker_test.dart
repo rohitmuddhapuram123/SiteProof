@@ -108,7 +108,7 @@ void main() {
     },
   );
 
-  testWidgets('worker gets directions and must verify arrival before capture', (
+  testWidgets('worker gets directions and captures without location', (
     tester,
   ) async {
     final now = DateTime.utc(2026, 1, 1);
@@ -116,8 +116,6 @@ void main() {
       jpeg: image.encodeJpg(image.Image(width: 30, height: 30)),
       capturedAt: now,
     );
-    var arrivalAttempts = 0;
-    var evidenceLocationAttempts = 0;
     Uri? directions;
     final endpoint = _WorkerEndpoint();
     await tester.pumpWidget(
@@ -132,27 +130,10 @@ void main() {
           }),
           evidenceCaptureProvider.overrideWithValue((_) async => photo),
           arrivalLocationProvider.overrideWithValue((_) async {
-            final attempt = ++arrivalAttempts;
-            if (attempt == 1) {
-              throw const WorkerFailure('Location access was denied.');
-            }
-            return EvidenceLocation(
-              latitude: attempt == 3 ? 17.01798 : 17,
-              longitude: attempt == 4 ? _longitude25MetresEast : 78,
-              accuracy: attempt == 2 ? 42 : 12,
-              recordedAt: now,
-            );
+            fail('Arrival GPS must not be requested.');
           }),
           evidenceLocationProvider.overrideWithValue(() async {
-            if (++evidenceLocationAttempts == 1) {
-              throw const WorkerFailure('Location access was denied.');
-            }
-            return EvidenceLocation(
-              latitude: 17,
-              longitude: _longitude25MetresEast,
-              accuracy: 12,
-              recordedAt: now,
-            );
+            fail('Evidence GPS must not be requested.');
           }),
         ],
         child: const MaterialApp(
@@ -195,22 +176,7 @@ void main() {
     });
 
     final task = find.widgetWithText(ListTile, 'Photograph the gate');
-    final arrival = find.text("I've reached the destination");
-    for (final reason in [
-      'Location access was denied.',
-      'GPS accuracy is ±42 m',
-      'about 2000 m from the assigned pin',
-    ]) {
-      await tester.ensureVisible(arrival);
-      await tester.tap(arrival);
-      await tester.pumpAndSettle();
-      expect(find.textContaining(reason), findsOneWidget);
-      expect(tester.widget<ListTile>(task).onTap, isNull);
-      expect(find.text('Open camera'), findsNothing);
-    }
-    await tester.tap(arrival);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Arrival confirmed'), findsOneWidget);
+    expect(find.text("I've reached the destination"), findsNothing);
     expect(tester.widget<ListTile>(task).onTap, isNotNull);
     await tester.ensureVisible(task);
     await tester.tap(task);
@@ -223,26 +189,13 @@ void main() {
     expect(tester.widget<FilledButton>(submit).onPressed, isNull);
     await tester.tap(find.text('Open camera'));
     await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
-
-    final locate = find.text('Get current location');
-    await tester.ensureVisible(locate);
-    await tester.tap(locate);
-    await tester.pumpAndSettle();
-    expect(find.text('Location access was denied.'), findsOneWidget);
-
-    await tester.tap(locate);
-    await tester.pumpAndSettle();
-    expect(find.text('Location attached · accuracy ±12 m'), findsOneWidget);
-    await tester.ensureVisible(submit);
     expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
-
+    expect(find.text('Get current location'), findsNothing);
     final retake = find.text('Retake photo');
     await tester.ensureVisible(retake);
     await tester.tap(retake);
     await tester.pumpAndSettle();
-    expect(find.text('Location attached · accuracy ±12 m'), findsNothing);
-    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
   });
 }
 
