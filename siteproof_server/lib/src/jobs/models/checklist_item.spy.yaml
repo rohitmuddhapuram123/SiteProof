@@ -1,0 +1,11 @@
+class: ChecklistItem
+table: siteproof_checklist_item
+serverOnly: true
+fields:
+  jobId: int, relation(parent=siteproof_job)
+  title: String
+  position: int
+indexes:
+  siteproof_checklist_job_position_uidx:
+    fields: jobId, position
+    unique: true

@@ -1,0 +1,5 @@
+exception: SiteProofException
+fields:
+  code: SiteProofErrorCode
+  message: String
+  retryAfterSeconds: int?

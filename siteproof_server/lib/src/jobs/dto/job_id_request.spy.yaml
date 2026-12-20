@@ -1,0 +1,3 @@
+class: JobIdRequest
+fields:
+  jobId: int

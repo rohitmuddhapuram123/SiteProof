@@ -1,0 +1,22 @@
+class: Job
+table: siteproof_job
+serverOnly: true
+fields:
+  contractorUser: module:serverpod_auth_core:AuthUser?, relation
+  createRequestId: UuidValue
+  title: String
+  siteDescription: String
+  latitude: double
+  longitude: double
+  radiusMeters: int
+  joinCode: String
+  createdAt: DateTime
+indexes:
+  siteproof_job_join_code_uidx:
+    fields: joinCode
+    unique: true
+  siteproof_job_create_request_uidx:
+    fields: contractorUserId, createRequestId
+    unique: true
+  siteproof_job_contractor_id_idx:
+    fields: contractorUserId, id

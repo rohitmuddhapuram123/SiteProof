@@ -1,0 +1,8 @@
+class: SubmitProofRequest
+fields:
+  uploadId: UuidValue
+  latitude: double
+  longitude: double
+  accuracyMeters: double
+  capturedAt: DateTime
+  locationReadAt: DateTime

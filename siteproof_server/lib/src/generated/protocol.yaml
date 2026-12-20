@@ -13,5 +13,17 @@ emailIdp:
   - hasAccount:
 jwtRefresh:
   - refreshAccessToken:
+evidence:
+  - prepareUpload:
+  - submitProof:
+  - getJobProofs:
+  - getProofPhotoUrl:
+  - reviewProof:
 greeting:
   - hello:
+job:
+  - createJob:
+  - getMyJobs:
+  - joinJob:
+  - getJobDetails:
+  - getChecklist:

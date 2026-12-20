@@ -1,0 +1,7 @@
+class: PrepareUploadRequest
+fields:
+  checklistItemId: int
+  contentType: String
+  byteCount: int
+  stage: ProofStage?
+  beforeProofId: int?

@@ -1,0 +1,4 @@
+class: ProofPhotoUrl
+fields:
+  url: Uri
+  expiresAt: DateTime

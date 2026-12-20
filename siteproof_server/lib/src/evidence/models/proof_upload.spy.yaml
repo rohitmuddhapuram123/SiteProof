@@ -1,0 +1,20 @@
+class: ProofUpload
+table: siteproof_proof_upload
+serverOnly: true
+fields:
+  id: UuidValue, defaultModel=random
+  checklistItemId: int, relation(parent=siteproof_checklist_item)
+  workerUser: module:serverpod_auth_core:AuthUser?, relation
+  storagePath: String
+  contentType: String
+  expectedBytes: int
+  createdAt: DateTime
+  expiresAt: DateTime
+  stage: ProofStage?
+  beforeProofId: int?, relation(parent=siteproof_proof)
+indexes:
+  siteproof_upload_storage_path_uidx:
+    fields: storagePath
+    unique: true
+  siteproof_upload_expiry_idx:
+    fields: expiresAt

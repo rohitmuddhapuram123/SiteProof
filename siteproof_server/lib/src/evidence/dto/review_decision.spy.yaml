@@ -1,0 +1,4 @@
+enum: ReviewDecision
+values:
+  - approve
+  - reject

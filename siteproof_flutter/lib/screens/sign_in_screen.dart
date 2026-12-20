@@ -1,80 +1,130 @@
-// Serverpod's Flutter packages still build on package:flutter/material.dart.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:serverpod_auth_idp_flutter/serverpod_auth_idp_flutter.dart';
+// Reuse the SDK's resend countdown while replacing its restricted PIN input.
+// ignore: implementation_imports
+import 'package:serverpod_auth_idp_flutter/src/common/widgets/buttons/resend_code_button.dart';
 
 import '../client.dart';
 
 class SignInScreen extends StatefulWidget {
-  final Widget child;
-  const SignInScreen({super.key, required this.child});
+  const SignInScreen({super.key});
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
 }
 
 class _SignInScreenState extends State<SignInScreen> {
-  bool _isSignedIn = false;
-
-  @override
-  void initState() {
-    super.initState();
-    client.auth.authInfoListenable.addListener(_updateSignedInState);
-    _isSignedIn = client.auth.isAuthenticated;
-  }
+  late final _controller = EmailOtpAuthController(client: client);
 
   @override
   void dispose() {
-    client.auth.authInfoListenable.removeListener(_updateSignedInState);
+    _controller.dispose();
     super.dispose();
   }
 
-  void _updateSignedInState() {
-    setState(() {
-      _isSignedIn = client.auth.isAuthenticated;
-    });
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: SignInLocalizationProvider(
+                  email: context.emailSignInTexts.copyWith(
+                    emailLabel: 'Email address',
+                    backToSignIn: 'Change email',
+                  ),
+                  emailWithOtp: context.emailWithOtpSignInTexts.copyWith(
+                    startTitle: 'Sign in with email',
+                    sendCode: 'Send verification code',
+                    verifyTitle: 'Enter verification code',
+                    verificationMessage:
+                        'Enter the 6-digit code sent to your email.',
+                    verifyAction: 'Verify & continue',
+                  ),
+                  child: ListenableBuilder(
+                    listenable: _controller,
+                    builder: (context, _) =>
+                        _controller.currentScreen == EmailOtpFlowScreen.verify
+                        ? _VerificationForm(controller: _controller)
+                        : EmailOtpSignInWidget(controller: _controller),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _VerificationForm extends StatelessWidget {
+  const _VerificationForm({required this.controller});
+
+  final EmailOtpAuthController controller;
+  static const _codeLength = 6;
+
+  void _verify() {
+    if (!controller.isLoading &&
+        controller.verificationCodeController.text.length == _codeLength) {
+      controller.verifyOtpCode();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
-    return _isSignedIn
-        ? widget.child
-        : Center(
-            child: SignInWidget(
-              client: client,
-              onAuthenticated: () {
-                context.showSnackBar(
-                  message: 'User authenticated.',
-                  backgroundColor: colors.primaryContainer,
-                  foregroundColor: colors.onPrimaryContainer,
-                );
-              },
-              onError: (error) {
-                context.showSnackBar(
-                  message: 'Authentication failed: $error',
-                  backgroundColor: colors.errorContainer,
-                  foregroundColor: colors.onErrorContainer,
-                );
-              },
-            ),
-          );
-  }
-}
-
-extension on BuildContext {
-  void showSnackBar({
-    required String message,
-    required Color backgroundColor,
-    required Color foregroundColor,
-  }) {
-    ScaffoldMessenger.of(this).showSnackBar(
-      SnackBar(
-        content: Text(message, style: TextStyle(color: foregroundColor)),
-        backgroundColor: backgroundColor,
-        duration: const Duration(seconds: 5),
-      ),
+    final texts = context.emailWithOtpSignInTexts;
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(texts.verifyTitle, style: theme.textTheme.headlineMedium),
+        const SizedBox(height: 12),
+        Text(texts.verificationMessage),
+        const SizedBox(height: 12),
+        TextField(
+          controller: controller.verificationCodeController,
+          autofocus: true,
+          readOnly: controller.isLoading,
+          keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.done,
+          autofillHints: const [AutofillHints.oneTimeCode],
+          autocorrect: false,
+          enableSuggestions: false,
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[1-9]')),
+            LengthLimitingTextInputFormatter(_codeLength),
+          ],
+          decoration: InputDecoration(
+            labelText: 'Verification code',
+            errorText: controller.errorMessage,
+            errorMaxLines: 3,
+          ),
+          onChanged: (_) => _verify(),
+          onSubmitted: (_) => _verify(),
+        ),
+        ResendCodeButton(
+          onResendPressed: controller.resendVerificationCode,
+        ),
+        FilledButton(
+          onPressed: controller.isLoading ? null : _verify,
+          child: Text(texts.verifyAction),
+        ),
+        TextButton(
+          onPressed: controller.isLoading
+              ? null
+              : () => controller.navigateTo(EmailOtpFlowScreen.start),
+          child: Text(context.emailSignInTexts.backToSignIn),
+        ),
+      ],
     );
   }
 }

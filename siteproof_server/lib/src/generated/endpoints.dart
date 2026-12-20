@@ -15,9 +15,29 @@ import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
     as _iacs;
 import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
     as _iais;
+import 'package:siteproof_server/src/generated/evidence/dto/get_job_proofs_request.dart'
+    as _iwc2qkb2;
+import 'package:siteproof_server/src/generated/evidence/dto/prepare_upload_request.dart'
+    as _i56adyzg;
+import 'package:siteproof_server/src/generated/evidence/dto/proof_id_request.dart'
+    as _icdh0nvm;
+import 'package:siteproof_server/src/generated/evidence/dto/review_proof_request.dart'
+    as _iy795665;
+import 'package:siteproof_server/src/generated/evidence/dto/submit_proof_request.dart'
+    as _i4w2zhd7;
+import 'package:siteproof_server/src/generated/jobs/dto/create_job_request.dart'
+    as _i94xpeeo;
+import 'package:siteproof_server/src/generated/jobs/dto/get_my_jobs_request.dart'
+    as _izh2fd0p;
+import 'package:siteproof_server/src/generated/jobs/dto/job_id_request.dart'
+    as _i6eejxio;
+import 'package:siteproof_server/src/generated/jobs/dto/join_job_request.dart'
+    as _i5v1sbho;
 import '../auth/email_idp_endpoint.dart' as _iuc1hd5t;
 import '../auth/jwt_refresh_endpoint.dart' as _inwq3ztq;
+import '../evidence/evidence_endpoint.dart' as _ifj15f93;
 import '../greetings/greeting_endpoint.dart' as _il624ik7;
+import '../jobs/job_endpoint.dart' as _ienfm6m4;
 
 class Endpoints extends _is.EndpointDispatch {
   @override
@@ -44,10 +64,22 @@ class Endpoints extends _is.EndpointDispatch {
           'jwtRefresh',
           null,
         ),
+      'evidence': _ifj15f93.EvidenceEndpoint()
+        ..initialize(
+          server,
+          'evidence',
+          null,
+        ),
       'greeting': _il624ik7.GreetingEndpoint()
         ..initialize(
           server,
           'greeting',
+          null,
+        ),
+      'job': _ienfm6m4.JobEndpoint()
+        ..initialize(
+          server,
+          'job',
           null,
         ),
     };
@@ -345,6 +377,107 @@ class Endpoints extends _is.EndpointDispatch {
         ),
       },
     );
+    connectors['evidence'] = _is.EndpointConnector(
+      name: 'evidence',
+      endpoint: endpoints['evidence']!,
+      methodConnectors: {
+        'prepareUpload': _is.MethodConnector(
+          name: 'prepareUpload',
+          params: {
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<_i56adyzg.PrepareUploadRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['evidence'] as _ifj15f93.EvidenceEndpoint)
+                  .prepareUpload(
+                    session,
+                    params['request'],
+                  ),
+        ),
+        'submitProof': _is.MethodConnector(
+          name: 'submitProof',
+          params: {
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<_i4w2zhd7.SubmitProofRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['evidence'] as _ifj15f93.EvidenceEndpoint)
+                  .submitProof(
+                    session,
+                    params['request'],
+                  ),
+        ),
+        'getJobProofs': _is.MethodConnector(
+          name: 'getJobProofs',
+          params: {
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<_iwc2qkb2.GetJobProofsRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['evidence'] as _ifj15f93.EvidenceEndpoint)
+                  .getJobProofs(
+                    session,
+                    params['request'],
+                  ),
+        ),
+        'getProofPhotoUrl': _is.MethodConnector(
+          name: 'getProofPhotoUrl',
+          params: {
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<_icdh0nvm.ProofIdRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['evidence'] as _ifj15f93.EvidenceEndpoint)
+                  .getProofPhotoUrl(
+                    session,
+                    params['request'],
+                  ),
+        ),
+        'reviewProof': _is.MethodConnector(
+          name: 'reviewProof',
+          params: {
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<_iy795665.ReviewProofRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['evidence'] as _ifj15f93.EvidenceEndpoint)
+                  .reviewProof(
+                    session,
+                    params['request'],
+                  ),
+        ),
+      },
+    );
     connectors['greeting'] = _is.EndpointConnector(
       name: 'greeting',
       endpoint: endpoints['greeting']!,
@@ -366,6 +499,104 @@ class Endpoints extends _is.EndpointDispatch {
                   (endpoints['greeting'] as _il624ik7.GreetingEndpoint).hello(
                     session,
                     params['name'],
+                  ),
+        ),
+      },
+    );
+    connectors['job'] = _is.EndpointConnector(
+      name: 'job',
+      endpoint: endpoints['job']!,
+      methodConnectors: {
+        'createJob': _is.MethodConnector(
+          name: 'createJob',
+          params: {
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<_i94xpeeo.CreateJobRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['job'] as _ienfm6m4.JobEndpoint).createJob(
+                session,
+                params['request'],
+              ),
+        ),
+        'getMyJobs': _is.MethodConnector(
+          name: 'getMyJobs',
+          params: {
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<_izh2fd0p.GetMyJobsRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['job'] as _ienfm6m4.JobEndpoint).getMyJobs(
+                session,
+                params['request'],
+              ),
+        ),
+        'joinJob': _is.MethodConnector(
+          name: 'joinJob',
+          params: {
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<_i5v1sbho.JoinJobRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['job'] as _ienfm6m4.JobEndpoint).joinJob(
+                session,
+                params['request'],
+              ),
+        ),
+        'getJobDetails': _is.MethodConnector(
+          name: 'getJobDetails',
+          params: {
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<_i6eejxio.JobIdRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['job'] as _ienfm6m4.JobEndpoint).getJobDetails(
+                    session,
+                    params['request'],
+                  ),
+        ),
+        'getChecklist': _is.MethodConnector(
+          name: 'getChecklist',
+          params: {
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<_i6eejxio.JobIdRequest>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['job'] as _ienfm6m4.JobEndpoint).getChecklist(
+                    session,
+                    params['request'],
                   ),
         ),
       },

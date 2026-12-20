@@ -1,0 +1,9 @@
+class: CreateJobRequest
+fields:
+  requestId: UuidValue
+  title: String
+  siteDescription: String
+  latitude: double
+  longitude: double
+  radiusMeters: int
+  checklistTitles: List<String>

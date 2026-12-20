@@ -1,63 +1,154 @@
-// Serverpod's Flutter packages still build on package:flutter/material.dart.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:serverpod_auth_idp_flutter/serverpod_auth_idp_flutter.dart';
 
 import 'client.dart';
-import 'screens/greetings_screen.dart';
+import 'features/contractor/contractor_feature.dart';
+import 'features/contractor/contractor_state.dart';
+import 'features/contractor/contractor_ui.dart';
+import 'features/contractor/serverpod_contractor_repository.dart';
+import 'screens/sign_in_screen.dart';
+import 'screens/welcome_screen.dart';
+import 'worker/worker_screen.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeClient();
-  runApp(const MyApp());
-}
-
-/// Builds a theme for the given [brightness].
-ThemeData _buildTheme(Brightness brightness) {
-  return ThemeData(
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: Colors.blue,
-      brightness: brightness,
-    ),
-  );
+  runApp(const ProviderScope(child: MyApp()));
 }
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Serverpod Demo',
-      theme: _buildTheme(Brightness.light),
-      darkTheme: _buildTheme(Brightness.dark),
-      themeMode: ThemeMode.system,
-      home: const MyHomePage(title: 'Serverpod Example'),
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'SiteProof',
+    debugShowCheckedModeBanner: false,
+    theme: contractorTheme(),
+    home: const _Entry(),
+  );
 }
 
-class MyHomePage extends StatelessWidget {
-  const MyHomePage({super.key, required this.title});
-
-  final String title;
+class _Entry extends StatefulWidget {
+  const _Entry();
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: const GreetingsScreen(),
-      // To test authentication in this example app, uncomment the line below
-      // and comment out the line above. This wraps the GreetingsScreen with a
-      // SignInScreen, which automatically shows a sign-in UI when the user is
-      // not authenticated and displays the GreetingsScreen once they sign in.
-      //
-      // body: SignInScreen(
-      //   child: GreetingsScreen(
-      //     onSignOut: () async {
-      //       await client.auth.signOutDevice();
-      //     },
-      //   ),
-      // ),
-    );
+  State<_Entry> createState() => _EntryState();
+}
+
+class _EntryState extends State<_Entry> {
+  bool _showSignIn = false;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: client.auth.authInfoListenable,
+    builder: (context, auth, _) {
+      if (auth != null && client.auth.isAuthenticated) {
+        return _RoleNavigator(key: ValueKey(auth.authUserId));
+      }
+      if (_showSignIn) {
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) setState(() => _showSignIn = false);
+          },
+          child: Scaffold(
+            appBar: AppBar(
+              leading: BackButton(
+                onPressed: () => setState(() => _showSignIn = false),
+              ),
+              title: const Text('SiteProof sign-in'),
+            ),
+            body: const SignInScreen(),
+          ),
+        );
+      }
+      return WelcomeScreen(
+        onSignIn: () => setState(() => _showSignIn = true),
+      );
+    },
+  );
+}
+
+class _RoleNavigator extends StatefulWidget {
+  const _RoleNavigator({super.key});
+
+  @override
+  State<_RoleNavigator> createState() => _RoleNavigatorState();
+}
+
+class _RoleNavigatorState extends State<_RoleNavigator> {
+  final _navigator = GlobalKey<NavigatorState>();
+
+  @override
+  Widget build(BuildContext context) => NavigatorPopHandler<Object?>(
+    onPopWithResult: (result) => _navigator.currentState?.maybePop(result),
+    child: Navigator(
+      key: _navigator,
+      onGenerateRoute: (_) => MaterialPageRoute<void>(
+        builder: (context) => WelcomeScreen(
+          actions: const [_SignOutButton()],
+          onOpenLiveContractor: () {
+            final navigator = Navigator.of(context);
+            navigator.push<void>(
+              MaterialPageRoute(
+                builder: (_) => ProviderScope(
+                  overrides: [
+                    contractorRepositoryProvider.overrideWith(
+                      (_) => ServerpodContractorRepository(client.job),
+                    ),
+                  ],
+                  child: ContractorFeature(
+                    onClose: navigator.pop,
+                    actions: const [_SignOutButton()],
+                  ),
+                ),
+              ),
+            );
+          },
+          onOpenLiveWorker: () => Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) => Scaffold(
+                appBar: AppBar(
+                  title: const Text('Worker'),
+                  actions: const [_SignOutButton()],
+                ),
+                body: const WorkerScreen(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _SignOutButton extends StatefulWidget {
+  const _SignOutButton();
+
+  @override
+  State<_SignOutButton> createState() => _SignOutButtonState();
+}
+
+class _SignOutButtonState extends State<_SignOutButton> {
+  bool _signingOut = false;
+
+  Future<void> _signOut() async {
+    setState(() => _signingOut = true);
+    try {
+      await client.auth.signOutDevice();
+    } catch (_) {
+      if (mounted) showFeedback(context, 'Could not sign out. Try again.');
+    } finally {
+      if (mounted) setState(() => _signingOut = false);
+    }
   }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    onPressed: _signingOut ? null : _signOut,
+    tooltip: 'Sign out',
+    icon: const Icon(Icons.logout),
+  );
 }
